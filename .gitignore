@@ -1,0 +1,37 @@
+# Local secrets and environment overrides
+.env
+
+# Python virtual environments
+.venv/
+venv/
+
+# Python caches and build metadata
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local model/download caches
+.cache/
+.huggingface/
+huggingface_cache/
+hf_cache/
+model_cache/
+
+# Temporary files and local scratch directories
+tmp/
+temp/
+*.tmp
+*.temp
+*.log
+
+# Runtime uploads are local data, not source files
+data/uploads/
+
+# Chroma persistence is local runtime data, not source files
+data/chroma/

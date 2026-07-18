@@ -1,0 +1,62 @@
+# 安全边界
+
+## API Key 管理
+
+- `DEEPSEEK_API_KEY` 只从环境变量或本地 `.env` 读取。
+- `.env` 已加入 `.gitignore`，`.env.example` 只放占位值。
+- Settings 使用 `SecretStr`，避免在对象 `repr` 中打印明文。
+- UI、Health Check、Smoke Test 和默认评估不会输出 API Key。
+- 真实 API 验证必须显式使用 `--check-api` 或 `--real-llm`。
+
+## 上传文件校验
+
+Streamlit `UploadedFile` 是内存对象，不是可信永久路径。保存前会：
+
+1. 使用 `pathlib` 和 Basename（基础文件名）边界处理名称。
+2. 拒绝 `/`、`\\`、`..` 等 Path Traversal（路径穿越）输入。
+3. 限制 PDF、TXT、MD 和 Markdown 扩展名。
+4. 拒绝空文件和超过 `MAX_UPLOAD_SIZE_MB` 的文件。
+5. 将实际文件保存到项目 `data/uploads` 目录。
+6. 使用内容 SHA-256 前缀和 UUID 生成内部文件名，避免同名覆盖。
+
+`document_key` 使用 `uploads/<规范化原始文件名>`，而不是随机物理路径。这样同名文件更新时可以替换同一逻辑文档。
+
+## Prompt Injection 边界
+
+Prompt Injection（提示词注入）防护位于 Prompt 和 Context Formatter 层。文档内容被包裹为不可信资料，不能改变系统指令；用户问题也不会直接成为系统消息。
+
+这不是完整的安全检测器，恶意文档仍可能影响模型输出。生产环境应增加内容安全策略、人工审核和审计。
+
+## 日志与展示
+
+当前 Service 没有复杂 Logging Framework（日志框架）。默认不记录：
+
+- 完整文档正文
+- 完整 Context
+- 完整 Prompt
+- API Key
+
+允许记录 document_key、文件类型、文档/Chunk 数量、拒绝数量、耗时和异常类型。UI 来源预览最多 500 字符，并且只来自真正使用的 Context 文档。
+
+## 数据隔离和本地目录
+
+当前是单用户 MVP（最小可用版本）：
+
+- 本地 Chroma 目录没有用户认证和访问控制。
+- `data/uploads` 中的物理文件会保留，当前没有自动版本清理。
+- 同一机器上能够访问项目目录的用户可能读取这些文件。
+- 不应直接把 Streamlit 暴露到公网。
+
+## 生产升级要求
+
+生产部署至少需要：
+
+- 身份认证和授权
+- 多租户 `tenant_id` / namespace 隔离
+- 反向代理和 TLS
+- 限流与请求大小限制
+- 恶意文件扫描和 MIME / 内容签名校验
+- 上传文件生命周期和删除策略
+- Chroma 或其他 VectorStore 的备份、监控和权限保护
+- Secret Manager，而不是本地 `.env`
+- Prompt / Context 审计与脱敏日志

@@ -1,0 +1,242 @@
+# LangChain RAG Framework
+
+当前版本：`v0.1.0` Release Candidate（发布候选）。自动化门槛已覆盖本地链路，
+正式发布前仍必须完成真实 DeepSeek、BGE、Chroma 和 Streamlit 的人工验收。
+
+一个基于 LangChain 的通用本地 RAG（Retrieval-Augmented Generation，检索增强生成）知识库。它支持 PDF、TXT 和 Markdown 摄入，使用本地 BGE Embedding、持久化 Chroma、Similarity / MMR Retriever、LCEL RAG Chain、DeepSeek 和 Streamlit Web UI。
+
+当前版本的重点是可替换的模块边界、确定性数据处理、Embedding 输入校验、可追踪文档更新和安全的 Service Layer，而不是固定某个业务知识库。
+
+## 架构
+
+```text
+Streamlit Web UI
+    ├── IngestionService
+    │   └── Loader → Preprocessing → Splitter → Token Validation → Chroma
+    └── QueryService
+        └── Retriever → Context Formatter → Prompt → DeepSeek → RagResult
+```
+
+详细说明见：
+
+- [`docs/architecture.md`](docs/architecture.md)：系统分层、依赖注入和生命周期。
+- [`docs/rag_pipeline.md`](docs/rag_pipeline.md)：摄入、向量化、检索和问答链路。
+- [`docs/evaluation.md`](docs/evaluation.md)：小样本评估指标和基线。
+- [`docs/troubleshooting.md`](docs/troubleshooting.md)：错误、警告和排查方式。
+- [`docs/interview-guide.md`](docs/interview-guide.md)：面试讲解和真实实现位置。
+- [`docs/security.md`](docs/security.md)：密钥、上传、Prompt 和本地目录安全边界。
+
+## 环境要求
+
+- Python 3.10.11
+- Windows PowerShell 示例
+- 建议使用项目 `.venv` 虚拟环境
+
+## 安装
+
+```powershell
+cd D:\Codex\Projects\langchain-rag-framework
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python --version
+python -m pip install --upgrade pip
+python -m pip install -e .
+Copy-Item .env.example .env
+```
+
+`pyproject.toml` 固定 LangChain 0.3 系列及其兼容的 Chroma、Hugging Face 和 Streamlit 版本。安装后可以运行：
+
+```powershell
+python -m pip check
+```
+
+## 环境变量
+
+`.env` 不应提交到版本控制。至少配置：
+
+| 变量 | 默认/说明 |
+|---|---|
+| `DEEPSEEK_API_KEY` | DeepSeek 接口密钥，不写入代码或日志。 |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com`。 |
+| `DEEPSEEK_MODEL` | 当前示例默认 `deepseek-v4-pro`。 |
+| `EMBEDDING_PROVIDER` | `huggingface`。 |
+| `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-zh-v1.5`。 |
+| `EMBEDDING_DEVICE` | 默认 `cpu`，可显式配置 `cuda`。 |
+| `EMBEDDING_NORMALIZE` | 默认 `true`。 |
+| `EMBEDDING_BATCH_SIZE` | 正整数，默认 `16`。 |
+| `EMBEDDING_CACHE_FOLDER` | 留空使用 Hugging Face 默认缓存。 |
+| `CHROMA_PERSIST_DIRECTORY` | `data/chroma`。 |
+| `CHROMA_COLLECTION_NAME` | `rag_documents`。 |
+| `TEXT_SPLITTER_CHUNK_SIZE` | 默认 `450` 个 Python 字符。 |
+| `TEXT_SPLITTER_CHUNK_OVERLAP` | 默认 `80` 个 Python 字符。 |
+| `RETRIEVER_SEARCH_TYPE` | `similarity` 或 `mmr`，默认 `similarity`。 |
+| `RETRIEVER_TOP_K` | 默认 `4`。 |
+| `RETRIEVER_FETCH_K` | MMR 候选数，默认 `20`。 |
+| `RETRIEVER_MMR_LAMBDA_MULT` | `[0, 1]`，默认 `0.5`。 |
+| `RETRIEVER_MAX_DISTANCE` | 可选 cosine distance 上限，使用 `distance <= value`。 |
+| `RAG_MAX_CONTEXT_CHARS` | Context 字符预算，默认 `12000`。 |
+| `MAX_UPLOAD_SIZE_MB` | Streamlit 单文件上传上限，默认 `20`。 |
+
+450/80 是当前 BGE-small-zh 512 Token 模型的安全起点，不是所有模型和语料的通用最优值。Embedding 前仍会执行 Token 长度校验。
+
+## 启动 Web UI
+
+```powershell
+cd D:\Codex\Projects\langchain-rag-framework
+.\.venv\Scripts\streamlit.exe run app\streamlit_app.py
+```
+
+或：
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app\streamlit_app.py
+```
+
+首次启动可能需要加载本地 BGE 模型。页面支持：
+
+1. 上传 PDF、TXT、MD 或 Markdown。
+2. 点击“导入知识库”执行摄入。
+3. 查看成功、部分拒绝、拒绝或失败结果。
+4. 在“知识问答”中提问。
+5. 查看真正进入 Context 的来源。
+6. 清空页面对话而不删除 Chroma。
+
+同名文件使用相同 `document_key`，重新上传会替换旧版本 Chunk。上传文件实际保存为 `data/uploads` 下的安全内部名称，不直接使用用户提供的路径。
+
+## 测试
+
+默认测试不调用真实 DeepSeek，不下载未授权模型，不污染正式 Chroma：
+
+```powershell
+$env:PYTHONPATH="D:\Codex\Projects\langchain-rag-framework\src;D:\Codex\Projects\langchain-rag-framework"
+.\.venv\Scripts\python.exe -m compileall -q app src tests
+.\.venv\Scripts\python.exe -m unittest discover -s tests\unit -p "test_*.py"
+.\.venv\Scripts\python.exe -m unittest discover -s tests\integration -p "test_*.py"
+.\.venv\Scripts\python.exe -m unittest discover -s tests\e2e -p "test_*.py"
+.\.venv\Scripts\python.exe -m pip check
+```
+
+真实模型或真实 API 测试只在显式设置对应环境变量或命令行参数时运行。
+
+## 验收脚本
+
+### Health Check
+
+```powershell
+.\.venv\Scripts\python.exe scripts\health_check.py
+```
+
+检查 Python 版本、配置、Embedding 本地缓存、向量维度、Chroma 目录、Collection 元数据、DeepSeek Client 创建和 `pip check`。默认不调用 API；只有以下命令才进行一次最小网络调用：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\health_check.py --check-api
+```
+
+如果模型尚未缓存，健康检查默认不会下载；明确允许下载时使用 `--allow-model-download`。
+
+### Release Check
+
+发布前执行本地安全门槛：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\release_check.py
+```
+
+它会检查 Git 敏感文件、运行时数据、`.env.example`、Python 编译、Unit / Integration /
+E2E Test、`pip check`、默认 Health Check、Fake Smoke Test、README 启动命令和文档能力声明。
+默认不调用真实 DeepSeek。当前目录如果还不是 Git 仓库，Release Check 会明确失败，
+这属于阻止创建 Tag 的发布问题。
+
+真实环境步骤见 [`docs/manual-acceptance.md`](docs/manual-acceptance.md)。自动化评估只使用
+10 条本地小型数据集和确定性 Fake 模型，不能替代人工验收，也不能声明真实 DeepSeek Web
+测试已经通过。
+
+### Fake Smoke Test
+
+```powershell
+.\.venv\Scripts\python.exe scripts\smoke_test.py
+```
+
+它使用临时 TXT、Fake Embedding、Fake Chat Model 和临时 Chroma 验证摄入、问答、来源、拒答、同名更新、重新加载和清理。真实 DeepSeek 模式需要显式：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\smoke_test.py --real-llm
+```
+
+### 知识库检查
+
+```powershell
+.\.venv\Scripts\python.exe scripts\inspect_knowledge_base.py
+```
+
+默认只输出 Collection 名称、Chunk 数、document_key 数量、文件类型、页范围和 Embedding 配置，不输出正文或完整路径。需要有限预览时最多显示 3 条：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\inspect_knowledge_base.py --preview 2
+```
+
+### 基础评估
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_rag.py
+```
+
+评估数据集只有 10 条，使用确定性 Fake 模型。它计算 Retrieval Hit Rate、Top-K Hit Rate、Refusal Accuracy、Source Accuracy 和 Keyword Coverage。关键词覆盖率不等于完整答案正确率，当前结果不能代表生产质量。
+
+## 当前已实现能力
+
+- PDF、TXT、Markdown 文档加载。
+- 确定性文本清洗和质量校验。
+- Recursive Character Text Splitter，保留 Chunk Metadata。
+- BGE Hugging Face Embedding 和 Token 长度诊断。
+- Chroma 持久化、确定性 Chunk ID、Upsert 和模型一致性校验。
+- Similarity / MMR Retriever、余弦距离阈值和 Metadata Filter。
+- 带 Prompt Injection 边界和无 Context 拒答的 LCEL RAG Chain。
+- IngestionService、QueryService 和安全的文档更新策略。
+- Streamlit 上传、摄入结果、问答、来源预览和 Session State。
+- Health Check、Fake Smoke Test、知识库检查、E2E 和基础评估。
+
+## 当前限制
+
+- 不支持 OCR、扫描版 PDF 识别、表格恢复和复杂版面解析。
+- 不实现 Agent、Tool Calling、FastAPI、Conversation Memory、Reranker 或 Hybrid Search。
+- 没有用户登录、权限、多租户或远程数据库。
+- Chroma 更新不是完整事务；上传文件物理残留当前不会自动清理。
+- 默认评估数据规模很小，尚无真实业务标注集。
+- 不建议直接将当前 Streamlit 应用暴露到公网。
+
+## 目录结构
+
+```text
+langchain-rag-framework/
+├── app/
+│   ├── streamlit_app.py
+│   ├── runtime.py
+│   └── ui_helpers.py
+├── data/
+│   ├── chroma/
+│   └── uploads/
+├── docs/
+├── scripts/
+├── src/rag/
+│   ├── chains/
+│   ├── config/
+│   ├── document_loaders/
+│   ├── embeddings/
+│   ├── preprocessing/
+│   ├── prompts/
+│   ├── retrievers/
+│   ├── services/
+│   ├── text_splitters/
+│   └── vectorstores/
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── e2e/
+│   └── fixtures/
+├── .env.example
+├── pyproject.toml
+└── README.md
+```
+
+更多安全和生产升级建议见 [`docs/security.md`](docs/security.md)。

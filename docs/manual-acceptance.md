@@ -1,0 +1,76 @@
+# v0.1.0 真实环境人工验收清单
+
+本清单用于发布前的人工验收（Manual Acceptance）。它不会把本地 Fake Smoke Test
+或自动化测试结果当作真实 DeepSeek 验收结果。请使用临时、无权限复用的 API Key，
+不要把 Key 写入文档、截图或 Git。
+
+## 准备
+
+- [ ] 确认 Python 版本为 `3.10.11`。
+- [ ] 从安全渠道创建一个新的 DeepSeek API Key，并只写入本机 `.env`。
+- [ ] 确认 `.env` 已被 `.gitignore` 忽略，验收结束后按密钥管理流程撤销或轮换。
+- [ ] 准备一个包含非常识事实的临时测试文件，例如 `验收知识.txt`，不要写入真实公司机密。
+
+## 真实 DeepSeek 链路
+
+在项目根目录执行：
+
+```powershell
+cd D:\Codex\Projects\langchain-rag-framework
+.\.venv\Scripts\python.exe scripts\health_check.py --check-api
+```
+
+- [ ] Health Check 的 DeepSeek API 项通过。
+- [ ] 输出没有显示 API Key 或完整请求体。
+- [ ] 记录测试时间和模型名称即可，不记录 Key。
+
+## Streamlit 验收
+
+启动页面：
+
+```powershell
+.\.venv\Scripts\streamlit.exe run app\streamlit_app.py
+```
+
+- [ ] 页面正常打开。
+- [ ] 上传 PDF、TXT 或 Markdown 测试文件。
+- [ ] 点击“导入知识库”，看到成功或明确的部分拒绝结果。
+- [ ] 执行知识库内问答，答案与测试文件事实一致。
+- [ ] 执行跨句组合问答，答案能使用同一文件中的多个片段。
+- [ ] 执行知识库外问题，页面明确拒答，不编造答案。
+- [ ] 答案区域显示来源文件、页码或 Chunk 信息（如果有）。
+- [ ] 页面不显示绝对本地路径。
+- [ ] 页面不显示 API Key。
+
+## 更新与持久化
+
+- [ ] 使用同名文件修改一个事实后重新上传。
+- [ ] 再次提问，返回新事实而不是旧事实。
+- [ ] 使用 `inspect_knowledge_base.py` 查看 Chunk 数量没有因重复上传无限增长。
+- [ ] 关闭并重新启动 Streamlit。
+- [ ] 重启后仍能查询刚才导入的知识。
+- [ ] 执行：
+
+  ```powershell
+  .\.venv\Scripts\python.exe scripts\inspect_knowledge_base.py
+  ```
+
+  确认 `Chunk Count` 为非零，并且 Collection 配置与当前 Embedding 模型一致。
+
+## 验收记录
+
+| 项目 | 结果 | 备注 |
+|---|---|---|
+| DeepSeek API 健康检查 | [ ] 通过 / [ ] 失败 | 不记录密钥 |
+| 页面启动 | [ ] 通过 / [ ] 失败 | |
+| 知识库内问答 | [ ] 通过 / [ ] 失败 | |
+| 跨句组合问答 | [ ] 通过 / [ ] 失败 | |
+| 知识库外拒答 | [ ] 通过 / [ ] 失败 | |
+| 来源显示 | [ ] 通过 / [ ] 失败 | |
+| 同名文件更新 | [ ] 通过 / [ ] 失败 | |
+| Chroma 重启持久化 | [ ] 通过 / [ ] 失败 | |
+| 页面敏感信息检查 | [ ] 通过 / [ ] 失败 | |
+| 非零 Chunk 检查 | [ ] 通过 / [ ] 失败 | |
+
+只有在所有必选项通过，并且发布者确认没有敏感数据被纳入版本控制后，才建议创建
+`v0.1.0` Tag（标签）。

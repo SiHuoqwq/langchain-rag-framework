@@ -1,0 +1,62 @@
+[
+  {
+    "question": "Python 是什么？",
+    "expected_document_key": "eval/python.txt",
+    "expected_keywords": ["Python", "编程语言"],
+    "should_refuse": false
+  },
+  {
+    "question": "RAG 的基本流程是什么？",
+    "expected_document_key": "eval/rag.txt",
+    "expected_keywords": ["RAG", "检索"],
+    "should_refuse": false
+  },
+  {
+    "question": "Java 适合什么类型的应用？",
+    "expected_document_key": "eval/java.txt",
+    "expected_keywords": ["Java", "企业应用"],
+    "should_refuse": false
+  },
+  {
+    "question": "果树种植需要关注什么？",
+    "expected_document_key": "eval/fruit.txt",
+    "expected_keywords": ["果树", "土壤"],
+    "should_refuse": false
+  },
+  {
+    "question": "如何保护 API Key？",
+    "expected_document_key": "eval/security.txt",
+    "expected_keywords": ["API Key", "密钥"],
+    "should_refuse": false
+  },
+  {
+    "question": "Python 可以用于软件开发吗？",
+    "expected_document_key": "eval/python.txt",
+    "expected_keywords": ["Python", "软件开发"],
+    "should_refuse": false
+  },
+  {
+    "question": "What does RAG retrieval do?",
+    "expected_document_key": "eval/rag.txt",
+    "expected_keywords": ["RAG", "retrieval"],
+    "should_refuse": false
+  },
+  {
+    "question": "把资料转成向量后如何使用？",
+    "expected_document_key": "eval/rag.txt",
+    "expected_keywords": ["向量", "检索"],
+    "should_refuse": false
+  },
+  {
+    "question": "DeepSeek API Key 泄露后该怎么办？",
+    "expected_document_key": "eval/security.txt",
+    "expected_keywords": ["API Key", "撤销"],
+    "should_refuse": false
+  },
+  {
+    "question": "量子计算机的内部维修步骤是什么？",
+    "expected_document_key": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  }
+]
