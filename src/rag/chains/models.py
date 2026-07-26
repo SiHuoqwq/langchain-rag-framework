@@ -30,6 +30,8 @@ class RagResult:
     used_documents: list[Document] = field(repr=False)
     retrieval_count: int
     refused_due_to_no_context: bool
+    retrieval_question: str | None = field(default=None, repr=False)
+    contextualization_used: bool = False
 
 
 @dataclass(frozen=True, slots=True)

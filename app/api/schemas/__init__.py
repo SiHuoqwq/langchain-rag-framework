@@ -2,6 +2,7 @@
 
 from app.api.schemas.chat import (
     ChatDocument,
+    ChatHistoryMessage,
     ChatRequest,
     ChatResponse,
     ChatSource,
@@ -16,6 +17,7 @@ from app.api.schemas.documents import (
 
 __all__ = [
     "ChatDocument",
+    "ChatHistoryMessage",
     "ChatRequest",
     "ChatResponse",
     "ChatSource",

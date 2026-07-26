@@ -3,6 +3,9 @@
 import unittest
 from unittest.mock import patch
 
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
+
 from rag.chains import NO_CONTEXT_ANSWER
 from rag.chains.models import RagResult
 from rag.services import QueryService, QueryServiceError
@@ -23,10 +26,10 @@ def result_for(question: str = "问题") -> RagResult:
 class FakeChain:
     def __init__(self, result: RagResult | None = None) -> None:
         self.result = result or result_for()
-        self.calls: list[str] = []
+        self.calls: list[object] = []
         self.error: Exception | None = None
 
-    def invoke(self, question: str):
+    def invoke(self, question: object):
         self.calls.append(question)
         if self.error is not None:
             raise self.error
@@ -43,7 +46,21 @@ class QueryServiceTests(unittest.TestCase):
 
         self.assertEqual(first.question, "Python 问题")
         self.assertEqual(second.question, "Python 问题")
-        self.assertEqual(chain.calls, ["Python 问题", "第二个问题"])
+        self.assertEqual(
+            chain.calls,
+            [
+                {
+                    "question": "Python 问题",
+                    "retrieval_question": "Python 问题",
+                    "contextualization_used": False,
+                },
+                {
+                    "question": "第二个问题",
+                    "retrieval_question": "第二个问题",
+                    "contextualization_used": False,
+                },
+            ],
+        )
 
     def test_retriever_and_llm_create_chain_once(self) -> None:
         fake_chain = FakeChain()
@@ -51,7 +68,12 @@ class QueryServiceTests(unittest.TestCase):
             "rag.services.query_service.create_rag_chain",
             return_value=fake_chain,
         ) as create_chain:
-            service = QueryService(retriever=object(), llm=object())
+            service = QueryService(
+                retriever=object(),
+                llm=RunnableLambda(
+                    lambda prompt: AIMessage(content="standalone")
+                ),
+            )
             service.ask("问题一")
             service.ask("问题二")
 
@@ -73,7 +95,16 @@ class QueryServiceTests(unittest.TestCase):
 
         result = QueryService(rag_chain=chain).ask(original_question)
 
-        self.assertEqual(chain.calls, [original_question])
+        self.assertEqual(
+            chain.calls,
+            [
+                {
+                    "question": original_question.strip(),
+                    "retrieval_question": original_question.strip(),
+                    "contextualization_used": False,
+                }
+            ],
+        )
         self.assertEqual(result.answer, NO_CONTEXT_ANSWER)
         self.assertTrue(result.refused_due_to_no_context)
 

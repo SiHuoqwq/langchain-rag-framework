@@ -64,10 +64,15 @@ class RagChain(Runnable[Any, RagResult]):
 
         normalized = _normalize_input(input)
         question = normalized["question"]
-        raw_documents = self.retriever.invoke(question)
+        retrieval_question = normalized["retrieval_question"]
+        raw_documents = self.retriever.invoke(retrieval_question)
         prepared = self._prepare_state(
             {
                 "question": question,
+                "retrieval_question": retrieval_question,
+                "contextualization_used": normalized[
+                    "contextualization_used"
+                ],
                 "retrieved_documents": raw_documents,
             }
         )
@@ -110,8 +115,15 @@ class RagChain(Runnable[Any, RagResult]):
         normalize_input = RunnableLambda(_normalize_input)
         retrieve = RunnableParallel(
             question=RunnableLambda(lambda value: value["question"]),
+            retrieval_question=RunnableLambda(
+                lambda value: value["retrieval_question"]
+            ),
+            contextualization_used=RunnableLambda(
+                lambda value: value["contextualization_used"]
+            ),
             retrieved_documents=(
-                RunnableLambda(lambda value: value["question"]) | self.retriever
+                RunnableLambda(lambda value: value["retrieval_question"])
+                | self.retriever
             ),
         )
         prepare = RunnableLambda(self._prepare_state)
@@ -146,6 +158,8 @@ class RagChain(Runnable[Any, RagResult]):
         )
         return {
             "question": state["question"],
+            "retrieval_question": state["retrieval_question"],
+            "contextualization_used": state["contextualization_used"],
             "retrieved_documents": documents,
             "score_by_document_id": score_by_document_id,
             "formatted_context": formatted_context,
@@ -170,6 +184,8 @@ class RagChain(Runnable[Any, RagResult]):
             used_documents=used_documents,
             retrieval_count=len(prepared["retrieved_documents"]),
             refused_due_to_no_context=False,
+            retrieval_question=prepared["retrieval_question"],
+            contextualization_used=prepared["contextualization_used"],
         )
 
     @staticmethod
@@ -182,6 +198,8 @@ class RagChain(Runnable[Any, RagResult]):
             used_documents=[],
             retrieval_count=len(state["retrieved_documents"]),
             refused_due_to_no_context=True,
+            retrieval_question=state["retrieval_question"],
+            contextualization_used=state["contextualization_used"],
         )
 
 
@@ -200,16 +218,33 @@ def create_rag_chain(
     )
 
 
-def _normalize_input(value: object) -> dict[str, str]:
+def _normalize_input(value: object) -> dict[str, Any]:
     if isinstance(value, str):
         question = value
+        retrieval_question = value
+        contextualization_used = False
     elif isinstance(value, Mapping):
         question = value.get("question")
+        retrieval_question = value.get("retrieval_question", question)
+        contextualization_used = value.get("contextualization_used", False)
     else:
         question = None
+        retrieval_question = None
+        contextualization_used = False
     if not isinstance(question, str) or not question.strip():
         raise ValueError("question must be a non-empty string.")
-    return {"question": question}
+    if (
+        not isinstance(retrieval_question, str)
+        or not retrieval_question.strip()
+    ):
+        raise ValueError("retrieval_question must be a non-empty string.")
+    if not isinstance(contextualization_used, bool):
+        raise ValueError("contextualization_used must be a boolean.")
+    return {
+        "question": question,
+        "retrieval_question": retrieval_question,
+        "contextualization_used": contextualization_used,
+    }
 
 
 def _prompt_inputs(state: dict[str, Any]) -> dict[str, str]:

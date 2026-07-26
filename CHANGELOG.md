@@ -7,6 +7,7 @@
 - 增加不输出正文的离线 Chunk/Token/Overlap 诊断脚本。
 - 增加 dry-run 优先、暂存构建、验证、备份和失败回滚的本地 Chroma 重建脚本。
 - 增加独立 FastAPI 应用层，提供健康检查、公开配置、文档生命周期和无状态问答接口。
+- 增加有界的轻量多轮上下文：React 当前标签页连续问答、原生 POST SSE、最近 3 轮历史、指代性追问改写、按回答隔离来源快照和 sessionStorage 恢复；不增加服务端会话数据库。
 - 增加基于 DeepSeek/LangChain 原生流输出的 SSE 问答，以及集中异常映射和可配置 CORS。
 - 增加离线 API、SSE、文档删除和距离阈值测试。
 

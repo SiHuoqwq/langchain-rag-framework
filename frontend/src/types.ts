@@ -24,19 +24,4 @@ export interface KnowledgeDocument {
   size: string;
 }
 
-export interface EvidenceSource {
-  id: "S1" | "S2" | "S3";
-  fileName: string;
-  location: string;
-  chunkLabel: string;
-  excerpt: string;
-  usedInPrompt: boolean;
-  relevance: string;
-}
-
-export interface AnswerSection {
-  title: string;
-  paragraphs?: string[];
-  points?: string[];
-  citations?: EvidenceSource["id"][];
-}
+export type { EvidenceSource } from "./chat/types";

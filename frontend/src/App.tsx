@@ -1,26 +1,18 @@
 import { useState } from "react";
 
-import {
-  answerLead,
-  answerSections,
-  documents,
-  evidenceSources,
-  knowledgeStats,
-  systemStatus,
-  userQuestion,
-} from "./data/mockData";
+import { emptyConversationState } from "./chat/reducer";
+import { useConversation } from "./chat/useConversation";
 import { AppShell } from "./components/AppShell";
 import { ChatPanel } from "./components/ChatPanel";
 import { EvidencePanel } from "./components/EvidencePanel";
 import { KnowledgePanel } from "./components/KnowledgePanel";
-import type { EvidenceSource } from "./types";
+import { documents, knowledgeStats, systemStatus } from "./data/mockData";
 
 export default function App() {
   const [selectedDocumentId, setSelectedDocumentId] = useState(
     documents[0].id,
   );
-  const [selectedSourceId, setSelectedSourceId] =
-    useState<EvidenceSource["id"]>("S1");
+  const conversation = useConversation(emptyConversationState());
 
   return (
     <AppShell
@@ -35,18 +27,23 @@ export default function App() {
       }
       chat={
         <ChatPanel
-          question={userQuestion}
-          answerLead={answerLead}
-          answerSections={answerSections}
-          selectedSourceId={selectedSourceId}
-          onSelectSource={setSelectedSourceId}
+          messages={conversation.state.messages}
+          selectedAssistantId={conversation.state.selectedAssistantId}
+          selectedSourceId={conversation.state.selectedSourceId}
+          isGenerating={conversation.isGenerating}
+          onSend={conversation.send}
+          onStop={conversation.stop}
+          onClear={conversation.clear}
+          onNewConversation={conversation.startNewConversation}
+          onSelectAssistant={conversation.selectAssistant}
+          onSelectSource={conversation.selectSource}
         />
       }
       evidence={
         <EvidencePanel
-          sources={evidenceSources}
-          selectedSourceId={selectedSourceId}
-          onSelectSource={setSelectedSourceId}
+          assistant={conversation.selectedAssistant}
+          selectedSourceId={conversation.state.selectedSourceId}
+          onSelectSource={conversation.selectSource}
         />
       }
     />

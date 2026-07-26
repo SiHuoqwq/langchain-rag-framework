@@ -27,6 +27,9 @@ DEFAULT_RETRIEVER_TOP_K = 4
 DEFAULT_RETRIEVER_FETCH_K = 20
 DEFAULT_RETRIEVER_MMR_LAMBDA_MULT = 0.5
 DEFAULT_RAG_MAX_CONTEXT_CHARS = 12000
+DEFAULT_CHAT_HISTORY_MAX_MESSAGES = 6
+DEFAULT_CHAT_HISTORY_MAX_CHARS = 6000
+DEFAULT_CHAT_HISTORY_CONTEXTUALIZATION_ENABLED = True
 DEFAULT_MAX_UPLOAD_SIZE_MB = 20
 DEFAULT_API_CORS_ORIGINS = "http://localhost:5173"
 
@@ -376,6 +379,22 @@ class RagSettings(BaseSettings):
     rag_max_context_chars: int = Field(
         default=DEFAULT_RAG_MAX_CONTEXT_CHARS,
         validation_alias="RAG_MAX_CONTEXT_CHARS",
+    )
+    chat_history_max_messages: int = Field(
+        default=DEFAULT_CHAT_HISTORY_MAX_MESSAGES,
+        ge=1,
+        le=DEFAULT_CHAT_HISTORY_MAX_MESSAGES,
+        validation_alias="CHAT_HISTORY_MAX_MESSAGES",
+    )
+    chat_history_max_chars: int = Field(
+        default=DEFAULT_CHAT_HISTORY_MAX_CHARS,
+        ge=1,
+        le=DEFAULT_CHAT_HISTORY_MAX_CHARS,
+        validation_alias="CHAT_HISTORY_MAX_CHARS",
+    )
+    chat_history_contextualization_enabled: bool = Field(
+        default=DEFAULT_CHAT_HISTORY_CONTEXTUALIZATION_ENABLED,
+        validation_alias="CHAT_HISTORY_CONTEXTUALIZATION_ENABLED",
     )
 
     @field_validator("rag_max_context_chars", mode="before")

@@ -9,9 +9,10 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from app.api.dependencies import ApiServices, get_api_services
-from app.api.exceptions import error_payload, map_exception
+from app.api.exceptions import ApiError, error_payload, map_exception
 from app.api.schemas import ChatRequest, ChatResponse
 from app.api.serialization import serialize_rag_result
+from rag.conversations import ConversationTurn
 
 
 router = APIRouter()
@@ -23,10 +24,14 @@ def chat(
     services: Annotated[ApiServices, Depends(get_api_services)],
 ) -> ChatResponse:
     mode, top_k = _resolve_options(body, services)
+    history = _conversation_history(body, services)
     query_service = services.create_query_service(mode, top_k)
     started = perf_counter()
     try:
-        result = query_service.ask(body.question)
+        result = query_service.ask(
+            body.question,
+            history=history,
+        )
     except Exception as exc:
         raise map_exception(exc) from exc
     return serialize_rag_result(
@@ -41,6 +46,7 @@ def chat_stream(
     services: Annotated[ApiServices, Depends(get_api_services)],
 ) -> StreamingResponse:
     mode, top_k = _resolve_options(body, services)
+    history = _conversation_history(body, services)
 
     def generate() -> Iterator[str]:
         started = perf_counter()
@@ -48,7 +54,10 @@ def chat_stream(
         try:
             query_service = services.create_query_service(mode, top_k)
             final_result = None
-            for event in query_service.stream(body.question):
+            for event in query_service.stream(
+                body.question,
+                history=history,
+            ):
                 if event.type == "token":
                     yield _sse("token", {"content": event.content})
                 elif event.type == "done":
@@ -111,6 +120,27 @@ def _resolve_options(
 
 def _elapsed_ms(started: float) -> int:
     return max(0, round((perf_counter() - started) * 1000))
+
+
+def _conversation_history(
+    body: ChatRequest,
+    services: ApiServices,
+) -> tuple[ConversationTurn, ...]:
+    settings = services.runtime.settings
+    if (
+        len(body.history) > settings.chat_history_max_messages
+        or sum(len(message.content) for message in body.history)
+        > settings.chat_history_max_chars
+    ):
+        raise ApiError(
+            status_code=422,
+            code="CHAT_HISTORY_LIMIT_EXCEEDED",
+            message="对话历史超过当前服务配置的长度限制。",
+        )
+    return tuple(
+        ConversationTurn(role=message.role, content=message.content)
+        for message in body.history
+    )
 
 
 def _sse(event: str, data: dict[str, Any]) -> str:

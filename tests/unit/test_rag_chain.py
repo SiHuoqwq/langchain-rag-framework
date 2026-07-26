@@ -50,6 +50,41 @@ class RecordingModels:
 
 
 class RagChainTests(unittest.TestCase):
+    def test_retrieval_question_is_separate_from_original_prompt_question(self) -> None:
+        document = make_document("切分器会优先按自然语言边界递归切分。")
+        models = RecordingModels([document])
+        chain = create_rag_chain(models.retriever, models.llm)
+
+        result = chain.invoke(
+            {
+                "question": "那它有什么限制？",
+                "retrieval_question": (
+                    "RecursiveCharacterTextSplitter 有什么限制？"
+                ),
+                "contextualization_used": True,
+            }
+        )
+
+        self.assertEqual(
+            models.retriever_calls,
+            ["RecursiveCharacterTextSplitter 有什么限制？"],
+        )
+        self.assertEqual(result.question, "那它有什么限制？")
+        self.assertEqual(
+            result.retrieval_question,
+            "RecursiveCharacterTextSplitter 有什么限制？",
+        )
+        self.assertTrue(result.contextualization_used)
+        rendered = "\n".join(
+            message.content
+            for message in models.llm_calls[0].to_messages()
+        )
+        self.assertIn("那它有什么限制？", rendered)
+        self.assertNotIn(
+            "RecursiveCharacterTextSplitter 有什么限制？",
+            rendered,
+        )
+
     def test_normal_question_retrieval_prompt_llm_and_result(self) -> None:
         document = make_document("RAG 是检索增强生成。")
         models = RecordingModels([document])

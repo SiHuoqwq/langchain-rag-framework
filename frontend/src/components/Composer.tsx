@@ -1,34 +1,82 @@
-import { ArrowUp, Paperclip } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
+import { useState } from "react";
 
-export function Composer() {
+interface ComposerProps {
+  isGenerating: boolean;
+  onSend: (question: string) => Promise<void>;
+  onStop: () => void;
+}
+
+export function Composer({
+  isGenerating,
+  onSend,
+  onStop,
+}: ComposerProps) {
+  const [question, setQuestion] = useState("");
+
+  function submit() {
+    const value = question.trim();
+    if (!value || isGenerating) return;
+    setQuestion("");
+    void onSend(value);
+  }
+
   return (
-    <form
-      className="composer mx-4 mb-4"
-      onSubmit={(event) => event.preventDefault()}
-    >
-      <label htmlFor="question-composer" className="sr-only">
-        继续提问
-      </label>
-      <textarea
-        id="question-composer"
-        rows={2}
-        placeholder="继续追问当前知识库…"
-        className="min-h-[48px] min-w-0 flex-1 resize-none bg-transparent py-1 text-[13px] leading-5 text-text-primary outline-none placeholder:text-text-muted"
-      />
-      <button
-        type="button"
-        aria-label="添加附件（静态原型）"
-        className="composer-icon-button"
+    <div className="shrink-0 border-t border-border bg-surface px-4 pb-4 pt-3">
+      <form
+        className="composer"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
       >
-        <Paperclip aria-hidden="true" className="size-4" />
-      </button>
-      <button
-        type="submit"
-        aria-label="发送问题"
-        className="grid size-9 shrink-0 place-items-center rounded-control bg-primary text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
-        <ArrowUp aria-hidden="true" className="size-4" />
-      </button>
-    </form>
+        <label htmlFor="question-composer" className="sr-only">
+          继续提问
+        </label>
+        <textarea
+          id="question-composer"
+          rows={2}
+          maxLength={8000}
+          value={question}
+          disabled={isGenerating}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              submit();
+            }
+          }}
+          placeholder={
+            isGenerating
+              ? "正在生成回答，可随时停止"
+              : "继续追问当前知识库…"
+          }
+          className="min-h-[48px] min-w-0 flex-1 resize-none bg-transparent py-1 text-[13px] leading-5 text-text-primary outline-none placeholder:text-text-muted disabled:cursor-not-allowed"
+        />
+        {isGenerating ? (
+          <button
+            type="button"
+            aria-label="停止生成"
+            onClick={onStop}
+            className="grid size-9 shrink-0 place-items-center rounded-control border border-danger/30 bg-danger-muted text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+          >
+            <Square aria-hidden="true" className="size-3.5 fill-current" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            aria-label="发送问题"
+            disabled={!question.trim()}
+            className="grid size-9 shrink-0 place-items-center rounded-control bg-primary text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ArrowUp aria-hidden="true" className="size-4" />
+          </button>
+        )}
+      </form>
+      <div className="mt-2 flex items-center justify-between px-1 font-data text-[9px] text-text-muted">
+        <span>Enter 发送 · Shift + Enter 换行</span>
+        <span>自动携带最近 3 轮完整问答</span>
+      </div>
+    </div>
   );
 }

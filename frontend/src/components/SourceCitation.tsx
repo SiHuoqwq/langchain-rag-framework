@@ -1,12 +1,12 @@
-import type { EvidenceSource } from "../types";
-
 interface SourceCitationProps {
-  sourceId: EvidenceSource["id"];
+  assistantId: string;
+  sourceId: string;
   selected: boolean;
-  onSelect: (sourceId: EvidenceSource["id"]) => void;
+  onSelect: (assistantId: string, sourceId: string) => void;
 }
 
 export function SourceCitation({
+  assistantId,
   sourceId,
   selected,
   onSelect,
@@ -16,8 +16,13 @@ export function SourceCitation({
       type="button"
       aria-label={`查看来源 ${sourceId}`}
       aria-pressed={selected}
-      onClick={() => onSelect(sourceId)}
-      className={`citation-chip ${selected ? "citation-chip--selected" : ""}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect(assistantId, sourceId);
+      }}
+      className={`citation-chip ${
+        selected ? "citation-chip--selected" : ""
+      }`}
     >
       [{sourceId}]
     </button>

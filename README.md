@@ -14,6 +14,7 @@ Streamlit Web UI ─┐
                   ├── IngestionService / DocumentService
 FastAPI Routers ──┤   └── Loader → Preprocessing → Splitter → Validation → Chroma
                   └── QueryService
+                      ├── ConversationContextualizer（仅在指代性追问时改写）
                       └── Retriever → Context → Prompt → DeepSeek → RagResult
 ```
 
@@ -75,6 +76,9 @@ python -m pip check
 | `RETRIEVER_MMR_LAMBDA_MULT` | `[0, 1]`，默认 `0.5`。 |
 | `RETRIEVER_MAX_DISTANCE` | 可选 cosine distance 上限，使用 `distance <= value`。 |
 | `RAG_MAX_CONTEXT_CHARS` | Context 字符预算，默认 `12000`。 |
+| `CHAT_HISTORY_MAX_MESSAGES` | 请求历史消息上限，默认且最多 `6`（最近 3 轮）。 |
+| `CHAT_HISTORY_MAX_CHARS` | 请求历史总字符预算，默认且最多 `6000`。 |
+| `CHAT_HISTORY_CONTEXTUALIZATION_ENABLED` | 是否为依赖历史的追问生成独立检索问题，默认 `true`。 |
 | `MAX_UPLOAD_SIZE_MB` | Streamlit 和 FastAPI 单文件上传上限，默认 `20`。 |
 | `API_CORS_ORIGINS` | 允许的浏览器来源，英文逗号分隔；默认 `http://localhost:5173`。 |
 | `API_CORS_ALLOW_CREDENTIALS` | 默认 `true`；此时来源列表不能包含 `*`。 |
@@ -132,10 +136,40 @@ cd D:\Codex\Projects\langchain-rag-framework
 | GET | `/api/documents` | 列出逻辑文档。 |
 | POST | `/api/documents/upload` | 以 `multipart/form-data` 上传单个 PDF、TXT 或 Markdown。 |
 | DELETE | `/api/documents/{document_key}` | 删除逻辑文档的 Chunk 和安全上传文件。 |
-| POST | `/api/chat` | 普通无状态 RAG 问答。 |
-| POST | `/api/chat/stream` | 原生模型流式输出的 SSE 问答。 |
+| POST | `/api/chat` | 无服务端会话状态；可携带最近 6 条 `user` / `assistant` 历史。 |
+| POST | `/api/chat/stream` | 与非流式接口共用历史上下文化和检索逻辑，原生 SSE 输出。 |
 
-FastAPI lifespan 创建自己的 `AppRuntime`，与 Streamlit 共享核心 Service 和配置，但不使用 Streamlit Session State 或缓存对象。SSE 的 `token` 数据经过 JSON 编码，结束时发送 `sources` 和 `done`；无合格 Context 时不会调用 DeepSeek。
+两个问答接口共用以下请求结构：
+
+```json
+{
+  "question": "那它有什么限制？",
+  "history": [
+    {"role": "user", "content": "当前项目使用哪种切分器？"},
+    {"role": "assistant", "content": "使用 RecursiveCharacterTextSplitter。"}
+  ],
+  "retrieval_mode": "similarity",
+  "top_k": 4
+}
+```
+
+`history` 只允许 `user` 和 `assistant`，未知字段、空内容、超出消息数或字符预算均返回 422。历史是不可信的意图上下文，只用于在“它”“这个方案”“继续解释”等追问中补全检索主题；Retriever 使用改写后的独立问题，最终回答仍只把本轮检索 Context 当作事实证据。本轮无合格 Context 时不会进入最终回答生成。
+
+FastAPI lifespan 创建自己的 `AppRuntime`，与 Streamlit 共享核心 Service 和配置，但不使用 Streamlit Session State 或缓存对象。SSE 的 `token` 数据经过 JSON 编码，结束时发送 `sources` 和 `done`。
+
+## 启动 React 工作台
+
+先在一个终端启动 FastAPI，再在另一个终端启动 Vite：
+
+```powershell
+cd D:\Codex\Projects\langchain-rag-framework\frontend
+npm install
+npm run dev
+```
+
+打开 `http://localhost:5173`。开发服务器会把 `/api` 代理到 `http://127.0.0.1:8000`；部署到不同来源时可设置 `VITE_API_BASE_URL`。
+
+React 工作台使用 `fetch + ReadableStream` 消费 POST SSE，支持同页连续问答、停止生成、清空/新对话、按回答保存独立来源快照，以及在 `sessionStorage` 中恢复当前标签页的稳定消息。每次请求只发送最近 3 轮已完成问答的 `role` 和纯文本 `content`，不会发送来源正文、Metadata、错误消息或流式临时状态。当前没有服务端会话表、历史会话列表、跨标签页同步或多用户隔离；关闭标签页后浏览器可以清除这份临时会话。
 
 ## 测试
 
