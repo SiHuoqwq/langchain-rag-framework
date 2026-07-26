@@ -16,6 +16,10 @@ __pycache__/
 coverage.xml
 htmlcov/
 
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
 # Local model/download caches
 .cache/
 .huggingface/
