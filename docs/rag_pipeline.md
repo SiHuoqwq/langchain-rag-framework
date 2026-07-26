@@ -27,6 +27,28 @@ Chroma VectorStore
 
 450/80 是针对当前 `BAAI/bge-small-zh-v1.5` 的安全起点，不是所有模型和语料的通用最优值。
 
+当前显式 separator 优先级为：
+
+```text
+"\n\n"
+"\n"
+r"[。！？；]"
+r"[.!?]\s+"
+" "
+""
+```
+
+`is_separator_regex=True` 让中文 `。！？；` 共享一个递归层级，也让英文 `. ! ?` 加后续空白共享一个层级。`keep_separator="end"` 把句末标点保留在前一句，避免标点丢失或被错误移动到下一句。Markdown 空行和换行仍优先于句子边界，最后的空字符串保证超长单句可以退回字符级切分。
+
+## Overlap 语义
+
+`chunk_overlap=80` 是字符长度预算，不是固定窗口复制。`RecursiveCharacterTextSplitter` 在合并 separator 片段时整段回退，因此：
+
+- 多个短句组成的长段落通常可以保留一个或多个短句作为非零 overlap。
+- 一个 separator 片段本身大于 80 字符时，可能被整体移除。
+- 自然段落边界可以保持零 overlap。
+- 验收重点是自然边界、Token 安全和重复率，而不是每个边界恰好重复 80 字符。
+
 ## 预处理
 
 Cleaner 会复制 `Document`，不修改 Loader 返回的原对象。它会统一 `\r\n` / `\r` 为 `\n`，去除行首尾多余空白，压缩连续普通空格和过多空行，并在 Metadata 中记录：
@@ -46,6 +68,8 @@ Validator 分离 `accepted_documents` 和 `rejected_documents`。一个页面失
 Text Splitter 使用字符数，而 Embedding 模型使用 Token 数。中文通常比英文产生更多 Token，因此字符数相同不代表输入成本和截断风险相同。
 
 `validate_embedding_inputs()` 使用模型对应 Tokenizer 统计输入，并在超长时抛出 `EmbeddingInputTooLongError`。系统拒绝超长 Chunk，不自动截断，也不自动二次切分。
+
+修改 Splitter 策略后，现有 Chroma 仍保存旧 Chunk。使用 `scripts/diagnose_chunking.py` 做只读对比，并通过 `scripts/reindex_knowledge_base.py --apply` 显式构建、验证、备份和切换索引；应用启动不会自动重建或删除数据。
 
 ## Chunk Metadata
 

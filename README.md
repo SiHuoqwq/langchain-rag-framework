@@ -79,6 +79,16 @@ python -m pip check
 
 450/80 是当前 BGE-small-zh 512 Token 模型的安全起点，不是所有模型和语料的通用最优值。Embedding 前仍会执行 Token 长度校验。
 
+### 中英文切分边界
+
+项目继续使用 `RecursiveCharacterTextSplitter`，并显式按以下优先级选择边界：
+
+```text
+空行 → 换行 → 中文句末标点 [。！？；] → 英文句末标点 [.!?] + 空白 → 空格 → 字符
+```
+
+句末 separator 使用 `keep_separator="end"`，因此标点保留在它终止的句子中。中文和英文句末标点使用正则分组，使同一语言的多种句末标点处于同一个递归层级。`chunk_overlap=80` 是 best-effort（尽力而为）的字符预算：LangChain 会按完整 separator 片段回退，不保证每一组相邻 Chunk 机械重复 80 个字符。自然段落边界仍可能为零 overlap。
+
 ## 启动 Web UI
 
 ```powershell
@@ -175,6 +185,32 @@ E2E Test、`pip check`、默认 Health Check、Fake Smoke Test、README 启动�
 .\.venv\Scripts\python.exe scripts\inspect_knowledge_base.py --preview 2
 ```
 
+### Chunk 离线诊断
+
+对指定 PDF、TXT 或 Markdown 只读统计 Chunk 字符数、BGE Token 数、P50/P90、起始位置、边界类型、相邻实际 overlap、重复率和超长状态：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\diagnose_chunking.py data\uploads\<文件名>.md --compare-legacy
+```
+
+默认严格使用本地模型缓存，不输出正文或绝对路径。只有明确允许模型下载时才使用 `--allow-model-download`。
+
+### 显式重建 Chroma
+
+Splitter 策略变化后，旧 Chunk ID、边界和向量仍对应旧逻辑，需要显式重建。先关闭 Streamlit，再执行只读预检：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\reindex_knowledge_base.py
+```
+
+确认文档和 Chunk 计数后才执行：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\reindex_knowledge_base.py --apply
+```
+
+维护脚本先在独立目录使用现有 `IngestionService` 构建并验证完整索引，再把旧 `data/chroma` 移到被 Git 忽略的 `data/chroma-backups`，最后激活新索引。激活验证失败会恢复旧索引；备份不会被脚本静默删除。
+
 ### 基础评估
 
 ```powershell
@@ -187,7 +223,7 @@ E2E Test、`pip check`、默认 Health Check、Fake Smoke Test、README 启动�
 
 - PDF、TXT、Markdown 文档加载。
 - 确定性文本清洗和质量校验。
-- Recursive Character Text Splitter，保留 Chunk Metadata。
+- 带中英文句末边界和字符回退的 Recursive Character Text Splitter，保留 Chunk Metadata。
 - BGE Hugging Face Embedding 和 Token 长度诊断。
 - Chroma 持久化、确定性 Chunk ID、Upsert 和模型一致性校验。
 - Similarity / MMR Retriever、余弦距离阈值和 Metadata Filter。

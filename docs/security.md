@@ -45,7 +45,10 @@ Prompt Injection（提示词注入）防护位于 Prompt 和 Context Formatter �
 - 本地 Chroma 目录没有用户认证和访问控制。
 - `data/uploads` 中的物理文件会保留，当前没有自动版本清理。
 - 同一机器上能够访问项目目录的用户可能读取这些文件。
+- `data/chroma-backups` 中的重建备份同样包含正文、Metadata 和向量，应按与生产 Chroma 相同的权限保护。
 - 不应直接把 Streamlit 暴露到公网。
+
+离线 Chunk 诊断只输出文件名、长度、位置、边界类型、重复率和掩码边界，不输出正文或绝对来源路径。重建命令默认 dry-run，只有显式 `--apply` 才会改变本地索引；它不会读取或输出 DeepSeek API Key。
 
 ## 生产升级要求
 

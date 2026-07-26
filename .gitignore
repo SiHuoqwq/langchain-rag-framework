@@ -35,3 +35,5 @@ data/uploads/
 
 # Chroma persistence is local runtime data, not source files
 data/chroma/
+data/chroma-backups/
+data/chroma-rebuild-*/

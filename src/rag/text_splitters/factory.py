@@ -16,6 +16,14 @@ from rag.config.settings import (
 # Backward-compatible names derived from the centralized configuration defaults.
 DEFAULT_CHUNK_SIZE = DEFAULT_TEXT_SPLITTER_CHUNK_SIZE
 DEFAULT_CHUNK_OVERLAP = DEFAULT_TEXT_SPLITTER_CHUNK_OVERLAP
+DEFAULT_SEPARATORS = (
+    "\n\n",
+    "\n",
+    r"[。！？；]",
+    r"[.!?]\s+",
+    " ",
+    "",
+)
 
 
 def create_text_splitter(
@@ -37,8 +45,13 @@ def create_text_splitter(
     )
 
     return RecursiveCharacterTextSplitter(
+        separators=list(DEFAULT_SEPARATORS),
         chunk_size=resolved_chunk_size,
         chunk_overlap=resolved_chunk_overlap,
+        # 句末标点应保留在它终止的句子中；空行和换行仍具有最高优先级。
+        keep_separator="end",
+        # 中英文句末标点分别作为同一级边界，避免某一种标点抢占递归层级。
+        is_separator_regex=True,
         # 当前大小按 Python 字符数计算，不依赖特定模型的 Tokenizer（分词器）。
         length_function=len,
         add_start_index=True,

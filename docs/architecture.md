@@ -37,7 +37,7 @@ flowchart LR
 
 - Document Loader（文档加载器）：读取 PDF、TXT、Markdown，输出统一 `list[Document]`。
 - Preprocessing（预处理）：规范换行和空白，拒绝空文本、过短文本和控制字符比例异常的内容。
-- Text Splitter（文本切分器）：使用 `RecursiveCharacterTextSplitter` 生成带 `chunk_index`、`start_index` 的 Chunk。
+- Text Splitter（文本切分器）：使用显式中英文句末 separator、`keep_separator="end"` 和字符回退的 `RecursiveCharacterTextSplitter`，生成带 `chunk_index`、`start_index` 的 Chunk。
 - Embedding（文本向量化）：默认使用 `BAAI/bge-small-zh-v1.5`，文档和查询复用同一模型。
 - Embedding Input Validation（向量输入校验）：在推理前检查 Token 数，拒绝会被静默截断的 Chunk。
 - VectorStore（向量存储）：通过 Chroma 持久化向量、正文和 Metadata。

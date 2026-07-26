@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- 为 `RecursiveCharacterTextSplitter` 显式增加中英文句末边界，使用 `keep_separator="end"` 保留标点，并保留字符级回退。
+- 增加真实中文长段落、超长单句、Markdown 和统一 Loader 路径测试。
+- 增加不输出正文的离线 Chunk/Token/Overlap 诊断脚本。
+- 增加 dry-run 优先、暂存构建、验证、备份和失败回滚的本地 Chroma 重建脚本。
+
 ## v0.1.0
 
 首个可人工验收的本地 RAG（Retrieval-Augmented Generation，检索增强生成）版本。

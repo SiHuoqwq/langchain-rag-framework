@@ -20,15 +20,21 @@ class DocumentIngestionFlowTests(unittest.TestCase):
             root = Path(temporary_directory)
             text_path = root / "knowledge.txt"
             pdf_path = root / "manual.pdf"
+            markdown_path = root / "guide.md"
             rejected_path = root / "blank.txt"
 
             text_path.write_text(self._dirty_long_text(), encoding="utf-8")
             self._write_text_pdf(pdf_path)
+            markdown_path.write_text(
+                self._markdown_document(),
+                encoding="utf-8",
+            )
             rejected_path.write_text("  \r\n \r\n   ", encoding="utf-8")
 
             documents = [
                 *load_documents(text_path),
                 *load_documents(pdf_path),
+                *load_documents(markdown_path),
                 *load_documents(rejected_path),
             ]
             original_snapshots = [
@@ -50,7 +56,7 @@ class DocumentIngestionFlowTests(unittest.TestCase):
                 self.assertEqual(document.page_content, original_content)
                 self.assertEqual(document.metadata, original_metadata)
 
-            self.assertEqual(len(preprocessing_result.accepted_documents), 2)
+            self.assertEqual(len(preprocessing_result.accepted_documents), 3)
             self.assertEqual(len(preprocessing_result.rejected_documents), 1)
             self.assertEqual(
                 preprocessing_result.rejected_documents[0].document.metadata["source"],
@@ -66,6 +72,7 @@ class DocumentIngestionFlowTests(unittest.TestCase):
             self.assertNotIn(str(rejected_path.resolve()), chunk_sources)
             self.assertIn(str(text_path.resolve()), chunk_sources)
             self.assertIn(str(pdf_path.resolve()), chunk_sources)
+            self.assertIn(str(markdown_path.resolve()), chunk_sources)
 
             # Text Splitter 深拷贝并保留 Loader 与 Preprocessing 的 Metadata。
             for chunk in chunks:
@@ -100,6 +107,25 @@ class DocumentIngestionFlowTests(unittest.TestCase):
             )
             self.assertTrue(all(chunk.metadata["page"] == 0 for chunk in pdf_chunks))
 
+            markdown_chunks = [
+                chunk
+                for chunk in chunks
+                if chunk.metadata["source"] == str(markdown_path.resolve())
+            ]
+            self.assertGreater(len(markdown_chunks), 1)
+            self.assertTrue(
+                all(
+                    chunk.metadata["file_type"] == "markdown"
+                    for chunk in markdown_chunks
+                )
+            )
+            self.assertTrue(
+                any(
+                    left.page_content[-1:] in {"。", "！", "？", "；"}
+                    for left in markdown_chunks[:-1]
+                )
+            )
+
     @staticmethod
     def _dirty_long_text() -> str:
         paragraph = (
@@ -107,6 +133,20 @@ class DocumentIngestionFlowTests(unittest.TestCase):
             "before recursive splitting and preserves all source metadata.  "
         )
         return (paragraph + "\r\n\r\n\r\n\r\n") * 12
+
+    @staticmethod
+    def _markdown_document() -> str:
+        paragraph = (
+            "这一段用于验证 Markdown Loader、预处理和统一切分器。"
+            "它包含多个中文句子！切分点会优先选择自然边界？"
+            "列表和标题仍应保持顺序；"
+        )
+        return (
+            "# 摄入流程\n\n"
+            + paragraph * 8
+            + "\n\n## 检查项\n\n"
+            + "- 保留标题\n- 保留列表\n- 保留中文标点\n"
+        )
 
     @staticmethod
     def _assert_content_is_normalized(content: str) -> None:
