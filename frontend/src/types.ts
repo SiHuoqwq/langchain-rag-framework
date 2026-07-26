@@ -1,12 +1,15 @@
 export type DocumentType = "PDF" | "MD" | "TXT";
 
 export interface SystemStatus {
-  state: "online";
+  state: "checking" | "online" | "degraded" | "offline";
   label: string;
   knowledgeBase: string;
   documentCount: number;
   chunkCount: number;
   model: string;
+  embeddingStatus?: string;
+  vectorStoreStatus?: string;
+  llmStatus?: string;
 }
 
 export interface KnowledgeStats {

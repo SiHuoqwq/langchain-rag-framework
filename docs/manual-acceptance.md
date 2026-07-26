@@ -57,6 +57,29 @@ cd D:\Codex\Projects\langchain-rag-framework
 
   确认 `Chunk Count` 为非零，并且 Collection 配置与当前 Embedding 模型一致。
 
+## React 全栈工作台验收
+
+在两个终端分别启动 FastAPI 和 Vite：
+
+```powershell
+cd D:\Codex\Projects\langchain-rag-framework
+.\.venv\Scripts\python.exe -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
+
+cd D:\Codex\Projects\langchain-rag-framework\frontend
+npm run dev
+```
+
+- [ ] 空知识库时页面显示上传引导、统计为零且提问框禁用。
+- [ ] 上传 Markdown 后文档列表、文档数和 Chunk 数自动刷新。
+- [ ] 第一轮问题逐 Token 显示回答，完成后显示来源证据。
+- [ ] 使用“它”“这个方案”等指代发送第二轮追问，结果与上一轮主题一致。
+- [ ] 选择旧回答后，右侧切换到该回答保存的来源快照。
+- [ ] 刷新页面后，当前标签页的已完成消息和来源快照恢复。
+- [ ] 生成期间点击停止，界面结束加载且不发送残缺回答作为后续历史。
+- [ ] 删除文档后列表和统计归零，聊天保留，旧来源标记为已删除。
+- [ ] 临时停止 FastAPI 后，页面显示离线状态且不展示 Mock 文档。
+- [ ] 鉴权或额度错误只显示安全消息，浏览器、页面和日志均不显示 API Key。
+
 ## 验收记录
 
 | 项目 | 结果 | 备注 |

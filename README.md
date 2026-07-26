@@ -171,6 +171,10 @@ npm run dev
 
 React 工作台使用 `fetch + ReadableStream` 消费 POST SSE，支持同页连续问答、停止生成、清空/新对话、按回答保存独立来源快照，以及在 `sessionStorage` 中恢复当前标签页的稳定消息。每次请求只发送最近 3 轮已完成问答的 `role` 和纯文本 `content`，不会发送来源正文、Metadata、错误消息或流式临时状态。当前没有服务端会话表、历史会话列表、跨标签页同步或多用户隔离；关闭标签页后浏览器可以清除这份临时会话。
 
+正式运行路径会从 FastAPI 加载健康状态、公开配置和文档列表，并通过真实接口完成上传、删除和流式问答；API 失败时会明确显示离线或错误状态，不会静默回退到虚假文档。文档为空时提问框保持禁用，上传成功后自动刷新文档与 Chunk 统计并恢复提问。删除文档不会清空当前聊天，旧回答保留自己的来源快照，并标记已从当前知识库删除的来源。
+
+跨源部署时复制 `frontend/.env.example` 为 `frontend/.env.local`，设置 `VITE_API_BASE_URL`，并确保后端 `API_CORS_ORIGINS` 包含 Vite 地址。该变量只应包含 API Origin，不应包含 API Key 或服务器文件路径。
+
 ## 测试
 
 默认测试不调用真实 DeepSeek，不下载未授权模型，不污染正式 Chroma：

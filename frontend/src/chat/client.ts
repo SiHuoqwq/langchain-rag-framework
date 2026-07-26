@@ -1,4 +1,8 @@
 import { SafeSseParseError, SseParser } from "./sse";
+import {
+  apiErrorFromResponse,
+  apiUrl,
+} from "../api/client";
 import type {
   ChatStreamHandlers,
   ChatStreamRequest,
@@ -29,10 +33,7 @@ export async function streamChat(
   options: StreamChatOptions = {},
 ): Promise<void> {
   const fetcher = options.fetcher ?? fetch;
-  const configuredBase =
-    options.apiBaseUrl ?? import.meta.env.VITE_API_BASE_URL ?? "";
-  const baseUrl = configuredBase.replace(/\/$/, "");
-  const response = await fetcher(`${baseUrl}/api/chat/stream`, {
+  const response = await fetcher(apiUrl("/api/chat/stream", options.apiBaseUrl), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -40,7 +41,8 @@ export async function streamChat(
   });
 
   if (!response.ok) {
-    throw new SafeChatError();
+    const error = await apiErrorFromResponse(response);
+    throw new SafeChatError(error.message);
   }
   if (
     !response.headers

@@ -6,12 +6,14 @@ import { StatusBadge } from "./StatusBadge";
 interface EvidenceCardProps {
   source: EvidenceSource;
   selected: boolean;
+  documentDeleted: boolean;
   onSelect: (sourceId: string) => void;
 }
 
 export function EvidenceCard({
   source,
   selected,
+  documentDeleted,
   onSelect,
 }: EvidenceCardProps) {
   const location =
@@ -79,6 +81,12 @@ export function EvidenceCard({
         <blockquote className="mt-3 line-clamp-6 text-[12px] leading-5 text-text-secondary">
           “{source.excerpt}”
         </blockquote>
+
+        {documentDeleted ? (
+          <div className="mt-3 rounded-control border border-warning/25 bg-warning-muted px-2.5 py-2 text-[10px] font-medium text-warning">
+            来源文档已从当前知识库删除
+          </div>
+        ) : null}
 
         <div className="mt-3 flex items-center gap-1 font-data text-[10px] font-semibold uppercase tracking-[0.08em] text-evidence">
           <LocateFixed aria-hidden="true" className="size-3" />

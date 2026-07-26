@@ -12,12 +12,20 @@ import { EvidenceCard } from "./EvidenceCard";
 interface EvidencePanelProps {
   assistant: AssistantChatMessage | null;
   selectedSourceId: string | null;
+  knownDocumentKeys: Set<string> | null;
+  knowledgeEmpty: boolean;
+  retrievalMode?: "similarity" | "mmr";
+  topK?: number;
   onSelectSource: (assistantId: string, sourceId: string) => void;
 }
 
 export function EvidencePanel({
   assistant,
   selectedSourceId,
+  knownDocumentKeys,
+  knowledgeEmpty,
+  retrievalMode,
+  topK,
   onSelectSource,
 }: EvidencePanelProps) {
   const sources = assistant?.sources ?? [];
@@ -80,6 +88,11 @@ export function EvidencePanel({
                 key={source.id}
                 source={source}
                 selected={source.id === selectedSourceId}
+                documentDeleted={
+                  knownDocumentKeys !== null &&
+                  source.documentKey !== null &&
+                  !knownDocumentKeys.has(source.documentKey)
+                }
                 onSelect={(sourceId) =>
                   assistant &&
                   onSelectSource(assistant.id, sourceId)
@@ -87,6 +100,12 @@ export function EvidencePanel({
               />
             ))}
           </div>
+        ) : knowledgeEmpty ? (
+          <EvidenceState
+            Icon={Link2}
+            title="知识库暂无来源"
+            body="上传并索引文档后，本轮检索证据会显示在这里。"
+          />
         ) : (
           <EvidenceState
             Icon={Link2}
@@ -100,7 +119,8 @@ export function EvidencePanel({
         <div className="flex items-center justify-between text-[11px] text-text-muted">
           <span>检索模式</span>
           <span className="font-data font-semibold text-text-secondary">
-            similarity · top_k 4
+            {retrievalMode ?? "server default"} · top_k{" "}
+            {topK ?? "default"}
           </span>
         </div>
       </div>

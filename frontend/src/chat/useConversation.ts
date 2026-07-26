@@ -23,7 +23,15 @@ import type {
 
 const SAFE_STREAM_ERROR = "问答服务暂时不可用，请稍后重试。";
 
-export function useConversation(initialState: ConversationState) {
+interface ConversationRequestOptions {
+  retrievalMode?: "similarity" | "mmr";
+  topK?: number;
+}
+
+export function useConversation(
+  initialState: ConversationState,
+  requestOptions: ConversationRequestOptions = {},
+) {
   const [state, dispatch] = useReducer(
     conversationReducer,
     initialState,
@@ -32,11 +40,16 @@ export function useConversation(initialState: ConversationState) {
   const stateRef = useRef(state);
   const controllerRef = useRef<AbortController | null>(null);
   const activeAssistantIdRef = useRef<string | null>(null);
+  const requestOptionsRef = useRef(requestOptions);
 
   useEffect(() => {
     stateRef.current = state;
     saveConversationState(state);
   }, [state]);
+
+  useEffect(() => {
+    requestOptionsRef.current = requestOptions;
+  }, [requestOptions]);
 
   useEffect(
     () => () => {
@@ -96,8 +109,8 @@ export function useConversation(initialState: ConversationState) {
         {
           question,
           history,
-          retrieval_mode: "similarity",
-          top_k: 4,
+          retrieval_mode: requestOptionsRef.current.retrievalMode,
+          top_k: requestOptionsRef.current.topK,
         },
         {
           onStatus: (stage) =>

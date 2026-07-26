@@ -1,4 +1,8 @@
-import { MessageSquarePlus, Trash2 } from "lucide-react";
+import {
+  FileUp,
+  MessageSquarePlus,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import type { ChatMessage } from "../chat/types";
@@ -11,6 +15,9 @@ interface ChatPanelProps {
   selectedAssistantId: string | null;
   selectedSourceId: string | null;
   isGenerating: boolean;
+  canAsk: boolean;
+  disabledReason: string | null;
+  knowledgeEmpty: boolean;
   onSend: (question: string) => Promise<void>;
   onStop: () => void;
   onClear: () => void;
@@ -24,6 +31,9 @@ export function ChatPanel({
   selectedAssistantId,
   selectedSourceId,
   isGenerating,
+  canAsk,
+  disabledReason,
+  knowledgeEmpty,
   onSend,
   onStop,
   onClear,
@@ -124,15 +134,37 @@ export function ChatPanel({
           stickToBottomRef.current = remaining < 96;
         }}
       >
-        {messages.length === 0 ? (
-          <div className="chat-welcome">
-            <div className="chat-welcome-mark">AI</div>
-            <p className="section-eyebrow text-primary">New conversation</p>
-            <h3>从知识库开始一段可追溯的问答</h3>
-            <p>
-              你可以连续追问“它”“这个方案”或“继续解释”。每轮回答的来源都会独立保存，方便随时回看。
-            </p>
+        {knowledgeEmpty && messages.length > 0 ? (
+          <div className="knowledge-empty-banner" role="status">
+            <FileUp aria-hidden="true" className="size-4" />
+            <div>
+              <strong>当前知识库为空</strong>
+              <p>历史回答已保留；上传文档后可以继续提问。</p>
+            </div>
           </div>
+        ) : null}
+        {messages.length === 0 ? (
+          knowledgeEmpty ? (
+            <div className="chat-welcome">
+              <div className="chat-welcome-mark">
+                <FileUp aria-hidden="true" className="size-5" />
+              </div>
+              <p className="section-eyebrow text-primary">Knowledge required</p>
+              <h3>请先上传文档，再开始提问</h3>
+              <p>
+                在左侧上传 PDF、TXT 或 Markdown。索引完成后，提问区会自动启用。
+              </p>
+            </div>
+          ) : (
+            <div className="chat-welcome">
+              <div className="chat-welcome-mark">AI</div>
+              <p className="section-eyebrow text-primary">New conversation</p>
+              <h3>从知识库开始一段可追溯的问答</h3>
+              <p>
+                你可以连续追问“它”“这个方案”或“继续解释”。每轮回答的来源都会独立保存，方便随时回看。
+              </p>
+            </div>
+          )
         ) : (
           <div className="mx-auto max-w-[760px]">
             {messages.map((message) =>
@@ -166,6 +198,7 @@ export function ChatPanel({
 
       <Composer
         isGenerating={isGenerating}
+        disabledReason={canAsk ? null : disabledReason}
         onSend={onSend}
         onStop={onStop}
       />
