@@ -224,6 +224,54 @@ class ChromaStore:
             ) from exc
         return [str(chunk_id) for chunk_id in result.get("ids", [])]
 
+    def get_documents_by_filter(
+        self,
+        metadata_filter: dict[str, Any] | None = None,
+    ) -> list[Document]:
+        """Return persisted text and Metadata without exposing Chroma internals."""
+
+        normalized_filter = (
+            _normalize_metadata_filter(metadata_filter)
+            if metadata_filter is not None
+            else None
+        )
+        try:
+            collection = self._require_open()._collection
+            if normalized_filter is None:
+                result = collection.get(include=["documents", "metadatas"])
+            else:
+                result = collection.get(
+                    where=normalized_filter,
+                    include=["documents", "metadatas"],
+                )
+        except Exception as exc:
+            raise ChromaStoreError(
+                "Failed to query persisted Documents in Collection "
+                f"'{self.collection_name}'."
+            ) from exc
+
+        contents = result.get("documents") or []
+        metadatas = result.get("metadatas") or []
+        if len(contents) != len(metadatas):
+            raise ChromaStoreError(
+                "Chroma returned inconsistent Document and Metadata counts."
+            )
+        documents: list[Document] = []
+        for index, (content, metadata) in enumerate(
+            zip(contents, metadatas, strict=True)
+        ):
+            if not isinstance(content, str) or not isinstance(metadata, dict):
+                raise ChromaStoreError(
+                    f"Chroma returned an invalid persisted record at index {index}."
+                )
+            documents.append(
+                Document(
+                    page_content=content,
+                    metadata=deepcopy(metadata),
+                )
+            )
+        return documents
+
     def delete_by_filter(self, metadata_filter: dict[str, Any]) -> list[str]:
         """Delete and return IDs matching a validated Metadata Filter."""
 

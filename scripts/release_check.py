@@ -13,7 +13,12 @@ from typing import Iterable, Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
-SENSITIVE_DIRS = ("data/chroma/", "data/uploads/")
+SENSITIVE_DIRS = (
+    "data/chroma/",
+    "data/chroma-backups/",
+    "data/chroma-rebuild-",
+    "data/uploads/",
+)
 FORBIDDEN_CAPABILITIES = ("OCR", "Agent", "Reranker", "Hybrid Search", "多用户权限")
 POSITIVE_CLAIM_RE = re.compile(r"(?:已实现|支持|提供|集成|实现|implemented|supports?)")
 NEGATION_RE = re.compile(r"(?:不|未|尚未|没有|暂不|not|without|future)")
@@ -112,7 +117,13 @@ def check_readme_start_commands(path: Path = PROJECT_ROOT / "README.md") -> Chec
         return CheckResult("README startup commands", False, "README.md is missing")
     text = path.read_text(encoding="utf-8")
     normalized_text = text.casefold().replace("\\", "/")
-    required = ("streamlit", "app/streamlit_app.py", "scripts/health_check.py")
+    required = (
+        "streamlit",
+        "app/streamlit_app.py",
+        "uvicorn",
+        "app.api.main:app",
+        "scripts/health_check.py",
+    )
     missing = [item for item in required if item.casefold() not in normalized_text]
     return CheckResult(
         "README startup commands",
@@ -168,6 +179,12 @@ def run_release_checks(project_root: Path = PROJECT_ROOT) -> list[CheckResult]:
         _command_check(
             "E2E tests",
             [PYTHON, "-m", "unittest", "discover", "-s", "tests\\e2e", "-p", "test_*.py"],
+        )
+    )
+    results.append(
+        _command_check(
+            "FastAPI tests",
+            [PYTHON, "-m", "unittest", "discover", "-s", "tests\\api", "-p", "test_*.py"],
         )
     )
     results.append(_command_check("pip check", [PYTHON, "-m", "pip", "check"]))

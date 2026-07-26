@@ -28,6 +28,7 @@ DEFAULT_RETRIEVER_FETCH_K = 20
 DEFAULT_RETRIEVER_MMR_LAMBDA_MULT = 0.5
 DEFAULT_RAG_MAX_CONTEXT_CHARS = 12000
 DEFAULT_MAX_UPLOAD_SIZE_MB = 20
+DEFAULT_API_CORS_ORIGINS = "http://localhost:5173"
 
 
 def resolve_chroma_persist_directory(value: str | Path) -> Path:
@@ -421,12 +422,63 @@ class UiSettings(BaseSettings):
         return value
 
 
+class ApiSettings(BaseSettings):
+    """Validated configuration for the FastAPI HTTP boundary."""
+
+    model_config = SettingsConfigDict(
+        case_sensitive=False,
+        extra="ignore",
+        populate_by_name=True,
+    )
+
+    api_cors_origins: str = Field(
+        default=DEFAULT_API_CORS_ORIGINS,
+        validation_alias="API_CORS_ORIGINS",
+    )
+    api_cors_allow_credentials: bool = Field(
+        default=True,
+        validation_alias="API_CORS_ALLOW_CREDENTIALS",
+    )
+
+    @field_validator("api_cors_origins", mode="before")
+    @classmethod
+    def validate_api_cors_origins(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("API_CORS_ORIGINS must be a comma-separated string.")
+        origins = [item.strip().rstrip("/") for item in value.split(",")]
+        origins = [item for item in origins if item]
+        if not origins:
+            raise ValueError("API_CORS_ORIGINS must contain at least one origin.")
+        for origin in origins:
+            if origin != "*" and not origin.startswith(("http://", "https://")):
+                raise ValueError(
+                    "API_CORS_ORIGINS entries must be HTTP(S) origins."
+                )
+        return ",".join(dict.fromkeys(origins))
+
+    @model_validator(mode="after")
+    def validate_cors_credentials(self) -> "ApiSettings":
+        if (
+            self.api_cors_allow_credentials
+            and "*" in self.cors_origins
+        ):
+            raise ValueError(
+                "API_CORS_ORIGINS cannot contain '*' when credentials are enabled."
+            )
+        return self
+
+    @property
+    def cors_origins(self) -> tuple[str, ...]:
+        return tuple(self.api_cors_origins.split(","))
+
+
 class Settings(
     VectorStoreSettings,
     TextSplitterSettings,
     RetrieverSettings,
     RagSettings,
     UiSettings,
+    ApiSettings,
 ):
     """Validated application settings for external services."""
 
@@ -495,3 +547,10 @@ def get_ui_settings() -> UiSettings:
     """Return cached Streamlit settings without requiring an API key."""
 
     return UiSettings()
+
+
+@lru_cache(maxsize=1)
+def get_api_settings() -> ApiSettings:
+    """Return cached API-only settings without requiring an LLM API key."""
+
+    return ApiSettings()

@@ -1,6 +1,6 @@
 """LCEL RAG Chain composition with deterministic provenance handling."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 import re
 from typing import Any
 
@@ -16,7 +16,7 @@ from langchain_core.runnables import (
 
 from rag.config.settings import RagSettings, get_rag_settings
 from rag.chains.context import FormattedContext, format_context
-from rag.chains.models import RagResult, RagSource
+from rag.chains.models import RagResult, RagSource, RagStreamEvent
 from rag.prompts import create_rag_prompt
 from rag.retrievers.models import RetrievalResult
 
@@ -55,6 +55,56 @@ class RagChain(Runnable[Any, RagResult]):
         """Invoke the chain with a question string or ``{'question': ...}``."""
 
         return self._pipeline.invoke(input, config=config, **kwargs)
+
+    def stream_answer(
+        self,
+        input: str | Mapping[str, Any],
+    ) -> Iterator[RagStreamEvent]:
+        """Retrieve once and forward native provider chunks as stream events."""
+
+        normalized = _normalize_input(input)
+        question = normalized["question"]
+        raw_documents = self.retriever.invoke(question)
+        prepared = self._prepare_state(
+            {
+                "question": question,
+                "retrieved_documents": raw_documents,
+            }
+        )
+        formatted_context = prepared["formatted_context"]
+        if not formatted_context.used_documents:
+            yield RagStreamEvent(
+                type="done",
+                result=self._build_refusal_result(prepared),
+            )
+            return
+
+        stream = getattr(self.llm, "stream", None)
+        if not callable(stream):
+            raise TypeError("llm must provide native stream() support.")
+
+        prompt_value = self.prompt.invoke(_prompt_inputs(prepared))
+        chunks = stream(prompt_value)
+        answer_parts: list[str] = []
+        try:
+            for chunk in chunks:
+                content = _stream_chunk_text(chunk)
+                if not content:
+                    continue
+                answer_parts.append(content)
+                yield RagStreamEvent(type="token", content=content)
+        finally:
+            close = getattr(chunks, "close", None)
+            if callable(close):
+                close()
+
+        result = self._build_answer_result(
+            {
+                "state": prepared,
+                "answer": "".join(answer_parts),
+            }
+        )
+        yield RagStreamEvent(type="done", result=result)
 
     def _build_pipeline(self) -> Runnable[Any, RagResult]:
         normalize_input = RunnableLambda(_normalize_input)
@@ -224,6 +274,17 @@ def _remove_invalid_citations(answer: str, valid_source_ids: set[str]) -> str:
         return match.group(0) if source_id in valid_source_ids else ""
 
     return re.sub(r"\[S(\d+)\]", replace, answer)
+
+
+def _stream_chunk_text(chunk: object) -> str:
+    if isinstance(chunk, str):
+        return chunk
+    content = getattr(chunk, "content", None)
+    if isinstance(content, str):
+        return content
+    if content is None:
+        return ""
+    raise TypeError("LLM stream returned a chunk with unsupported content.")
 
 
 __all__ = [

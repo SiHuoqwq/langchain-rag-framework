@@ -1,5 +1,14 @@
 """Application-facing Ingestion and Query Services."""
 
+from rag.services.document_service import (
+    DocumentDeleteResult,
+    DocumentNotFoundError,
+    DocumentService,
+    DocumentServiceError,
+    InvalidDocumentKeyError,
+    LogicalDocument,
+    validate_document_key,
+)
 from rag.services.ingestion_service import IngestionService, IngestionServiceError
 from rag.services.models import IngestionResult, IngestionStatus
 from rag.services.query_service import (
@@ -9,6 +18,12 @@ from rag.services.query_service import (
 )
 
 __all__ = [
+    "DocumentDeleteResult",
+    "DocumentNotFoundError",
+    "DocumentService",
+    "DocumentServiceError",
+    "InvalidDocumentKeyError",
+    "LogicalDocument",
     "IngestionResult",
     "IngestionService",
     "IngestionServiceError",
@@ -16,4 +31,5 @@ __all__ = [
     "QueryService",
     "QueryServiceError",
     "create_query_service",
+    "validate_document_key",
 ]

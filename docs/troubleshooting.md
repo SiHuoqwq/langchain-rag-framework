@@ -19,6 +19,9 @@
 | `Environment configuration` 失败 | `.env` 缺少 `DEEPSEEK_API_KEY` 或配置格式错误 | 从 `.env.example` 复制配置，确认 Key 存在但不要提交到 Git。 |
 | DeepSeek client 创建失败 | Base URL、模型名或 API Key 无效 | 检查 `DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`，再用 `--check-api` 验证。 |
 | DeepSeek API 请求失败 | 网络、额度、鉴权或服务端错误 | 查看异常类型和服务状态；不要把 API Key 放入日志。 |
+| FastAPI `/api/health` 返回 503 | Runtime、Embedding 或 Chroma 初始化失败 | 从项目根目录启动，先运行离线 Health Check；响应不会包含底层 Stack Trace。 |
+| 浏览器请求被 CORS 拒绝 | 前端 Origin 未列入 `API_CORS_ORIGINS` | 使用英文逗号配置明确来源；启用 Credentials 时不要使用 `*`。 |
+| SSE 提前收到 `error` 事件 | 检索、Chroma 或 DeepSeek 流式调用失败 | 检查事件中的安全错误码与服务器异常类型日志，不记录 Prompt 或文档全文。 |
 | Embedding 模型首次加载失败 | Hugging Face 网络、缓存或磁盘空间问题 | 先确认网络和缓存目录，再重新运行；健康检查默认只接受本地缓存。 |
 | `EmbeddingInputTooLongError` | Chunk Token 数超过模型上限 | 减小 `TEXT_SPLITTER_CHUNK_SIZE`，重新运行输入校验；系统不会静默截断。 |
 | 配置了 overlap 但某些边界仍为零 | LangChain 按完整 separator 片段回退，或边界本身是自然段落边界 | 运行 `diagnose_chunking.py <文件> --compare-legacy`，检查边界类型、实际 overlap 和重复率；不要假定每个边界固定重复 80 字符。 |

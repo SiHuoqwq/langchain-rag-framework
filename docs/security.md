@@ -10,7 +10,7 @@
 
 ## 上传文件校验
 
-Streamlit `UploadedFile` 是内存对象，不是可信永久路径。保存前会：
+Streamlit / FastAPI 的上传对象都不是可信永久路径。保存前会：
 
 1. 使用 `pathlib` 和 Basename（基础文件名）边界处理名称。
 2. 拒绝 `/`、`\\`、`..` 等 Path Traversal（路径穿越）输入。
@@ -20,6 +20,8 @@ Streamlit `UploadedFile` 是内存对象，不是可信永久路径。保存前�
 6. 使用内容 SHA-256 前缀和 UUID 生成内部文件名，避免同名覆盖。
 
 `document_key` 使用 `uploads/<规范化原始文件名>`，而不是随机物理路径。这样同名文件更新时可以替换同一逻辑文档。
+
+FastAPI 删除接口再次验证 `document_key`，并只删除经 `resolve()` 后仍位于配置上传根目录内的物理文件。物理文件已不存在时仍可清理向量；来自异常 Metadata 的目录外路径不会被删除。
 
 ## Prompt Injection 边界
 
@@ -36,17 +38,25 @@ Prompt Injection（提示词注入）防护位于 Prompt 和 Context Formatter �
 - 完整 Prompt
 - API Key
 
-允许记录 document_key、文件类型、文档/Chunk 数量、拒绝数量、耗时和异常类型。UI 来源预览最多 500 字符，并且只来自真正使用的 Context 文档。
+允许记录 document_key、文件类型、文档/Chunk 数量、拒绝数量、耗时和异常类型。UI 来源预览最多 500 字符，并且只来自真正使用的 Context 文档。FastAPI 使用专用 Schema 白名单，不把内部 Metadata、绝对来源路径或 Python Stack Trace 原样返回。
+
+## FastAPI 和 CORS
+
+- `/api/config` 只返回检索、切分、Context 和上传限制，不返回 Secret、环境变量集合或持久化路径。
+- `/api/health` 不调用 DeepSeek，只报告客户端是否已配置。
+- `API_CORS_ORIGINS` 默认只允许本地 Vite；允许 Credentials 时配置校验拒绝 `*`。
+- SSE Token 使用 JSON 编码，换行不会破坏事件边界；流内异常转换为安全 `error` 事件。
+- 当前 API 没有身份认证、授权或限流，因此不应直接暴露到公网。
 
 ## 数据隔离和本地目录
 
 当前是单用户 MVP（最小可用版本）：
 
 - 本地 Chroma 目录没有用户认证和访问控制。
-- `data/uploads` 中的物理文件会保留，当前没有自动版本清理。
+- `data/uploads` 中保留当前逻辑文档版本；FastAPI 成功更新和显式删除会清理对应旧文件。
 - 同一机器上能够访问项目目录的用户可能读取这些文件。
 - `data/chroma-backups` 中的重建备份同样包含正文、Metadata 和向量，应按与生产 Chroma 相同的权限保护。
-- 不应直接把 Streamlit 暴露到公网。
+- 不应直接把 Streamlit 或 FastAPI 暴露到公网。
 
 离线 Chunk 诊断只输出文件名、长度、位置、边界类型、重复率和掩码边界，不输出正文或绝对来源路径。重建命令默认 dry-run，只有显式 `--apply` 才会改变本地索引；它不会读取或输出 DeepSeek API Key。
 

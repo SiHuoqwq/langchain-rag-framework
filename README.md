@@ -3,18 +3,18 @@
 当前版本：`v0.1.0` Release Candidate（发布候选）。自动化门槛已覆盖本地链路，
 正式发布前仍必须完成真实 DeepSeek、BGE、Chroma 和 Streamlit 的人工验收。
 
-一个基于 LangChain 的通用本地 RAG（Retrieval-Augmented Generation，检索增强生成）知识库。它支持 PDF、TXT 和 Markdown 摄入，使用本地 BGE Embedding、持久化 Chroma、Similarity / MMR Retriever、LCEL RAG Chain、DeepSeek 和 Streamlit Web UI。
+一个基于 LangChain 的通用本地 RAG（Retrieval-Augmented Generation，检索增强生成）知识库。它支持 PDF、TXT 和 Markdown 摄入，使用本地 BGE Embedding、持久化 Chroma、Similarity / MMR Retriever、LCEL RAG Chain、DeepSeek、Streamlit Web UI 和独立 FastAPI。
 
 当前版本的重点是可替换的模块边界、确定性数据处理、Embedding 输入校验、可追踪文档更新和安全的 Service Layer，而不是固定某个业务知识库。
 
 ## 架构
 
 ```text
-Streamlit Web UI
-    ├── IngestionService
-    │   └── Loader → Preprocessing → Splitter → Token Validation → Chroma
-    └── QueryService
-        └── Retriever → Context Formatter → Prompt → DeepSeek → RagResult
+Streamlit Web UI ─┐
+                  ├── IngestionService / DocumentService
+FastAPI Routers ──┤   └── Loader → Preprocessing → Splitter → Validation → Chroma
+                  └── QueryService
+                      └── Retriever → Context → Prompt → DeepSeek → RagResult
 ```
 
 详细说明见：
@@ -75,7 +75,9 @@ python -m pip check
 | `RETRIEVER_MMR_LAMBDA_MULT` | `[0, 1]`，默认 `0.5`。 |
 | `RETRIEVER_MAX_DISTANCE` | 可选 cosine distance 上限，使用 `distance <= value`。 |
 | `RAG_MAX_CONTEXT_CHARS` | Context 字符预算，默认 `12000`。 |
-| `MAX_UPLOAD_SIZE_MB` | Streamlit 单文件上传上限，默认 `20`。 |
+| `MAX_UPLOAD_SIZE_MB` | Streamlit 和 FastAPI 单文件上传上限，默认 `20`。 |
+| `API_CORS_ORIGINS` | 允许的浏览器来源，英文逗号分隔；默认 `http://localhost:5173`。 |
+| `API_CORS_ALLOW_CREDENTIALS` | 默认 `true`；此时来源列表不能包含 `*`。 |
 
 450/80 是当前 BGE-small-zh 512 Token 模型的安全起点，不是所有模型和语料的通用最优值。Embedding 前仍会执行 Token 长度校验。
 
@@ -113,6 +115,28 @@ cd D:\Codex\Projects\langchain-rag-framework
 
 同名文件使用相同 `document_key`，重新上传会替换旧版本 Chunk。上传文件实际保存为 `data/uploads` 下的安全内部名称，不直接使用用户提供的路径。
 
+## 启动 FastAPI
+
+从项目根目录启动：
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.api.main:app --reload
+```
+
+默认地址为 `http://127.0.0.1:8000`，OpenAPI 文档位于 `/docs`。所有业务接口使用 `/api` 前缀：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/health` | 检查 Embedding、Chroma 和 LLM 配置状态，不调用 DeepSeek。 |
+| GET | `/api/config` | 返回前端可公开配置，不包含密钥或服务器路径。 |
+| GET | `/api/documents` | 列出逻辑文档。 |
+| POST | `/api/documents/upload` | 以 `multipart/form-data` 上传单个 PDF、TXT 或 Markdown。 |
+| DELETE | `/api/documents/{document_key}` | 删除逻辑文档的 Chunk 和安全上传文件。 |
+| POST | `/api/chat` | 普通无状态 RAG 问答。 |
+| POST | `/api/chat/stream` | 原生模型流式输出的 SSE 问答。 |
+
+FastAPI lifespan 创建自己的 `AppRuntime`，与 Streamlit 共享核心 Service 和配置，但不使用 Streamlit Session State 或缓存对象。SSE 的 `token` 数据经过 JSON 编码，结束时发送 `sources` 和 `done`；无合格 Context 时不会调用 DeepSeek。
+
 ## 测试
 
 默认测试不调用真实 DeepSeek，不下载未授权模型，不污染正式 Chroma：
@@ -123,6 +147,7 @@ $env:PYTHONPATH="D:\Codex\Projects\langchain-rag-framework\src;D:\Codex\Projects
 .\.venv\Scripts\python.exe -m unittest discover -s tests\unit -p "test_*.py"
 .\.venv\Scripts\python.exe -m unittest discover -s tests\integration -p "test_*.py"
 .\.venv\Scripts\python.exe -m unittest discover -s tests\e2e -p "test_*.py"
+.\.venv\Scripts\python.exe -m unittest discover -s tests\api -p "test_*.py"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
@@ -153,7 +178,7 @@ $env:PYTHONPATH="D:\Codex\Projects\langchain-rag-framework\src;D:\Codex\Projects
 ```
 
 它会检查 Git 敏感文件、运行时数据、`.env.example`、Python 编译、Unit / Integration /
-E2E Test、`pip check`、默认 Health Check、Fake Smoke Test、README 启动命令和文档能力声明。
+E2E / FastAPI Test、`pip check`、默认 Health Check、Fake Smoke Test、README 启动命令和文档能力声明。
 默认不调用真实 DeepSeek。当前目录如果还不是 Git 仓库，Release Check 会明确失败，
 这属于阻止创建 Tag 的发布问题。
 
@@ -230,16 +255,18 @@ Splitter 策略变化后，旧 Chunk ID、边界和向量仍对应旧逻辑，�
 - 带 Prompt Injection 边界和无 Context 拒答的 LCEL RAG Chain。
 - IngestionService、QueryService 和安全的文档更新策略。
 - Streamlit 上传、摄入结果、问答、来源预览和 Session State。
+- FastAPI 健康检查、公开配置、文档列表/上传/删除、非流式问答和 SSE 流式问答。
+- 集中 API 异常映射、显式 CORS 来源和响应 Metadata 白名单。
 - Health Check、Fake Smoke Test、知识库检查、E2E 和基础评估。
 
 ## 当前限制
 
 - 不支持 OCR、扫描版 PDF 识别、表格恢复和复杂版面解析。
-- 不实现 Agent、Tool Calling、FastAPI、Conversation Memory、Reranker 或 Hybrid Search。
+- 不实现 Agent、Tool Calling、Conversation Memory、Reranker 或 Hybrid Search。
 - 没有用户登录、权限、多租户或远程数据库。
-- Chroma 更新不是完整事务；上传文件物理残留当前不会自动清理。
+- Chroma 更新不是完整事务；进程在向量写入与旧 Chunk 清理之间崩溃时仍可能暂时并存新旧数据。
 - 默认评估数据规模很小，尚无真实业务标注集。
-- 不建议直接将当前 Streamlit 应用暴露到公网。
+- Streamlit 和 FastAPI 都没有身份认证，不建议直接暴露到公网。
 
 ## 目录结构
 
@@ -248,7 +275,13 @@ langchain-rag-framework/
 ├── app/
 │   ├── streamlit_app.py
 │   ├── runtime.py
-│   └── ui_helpers.py
+│   ├── ui_helpers.py
+│   └── api/
+│       ├── main.py
+│       ├── dependencies.py
+│       ├── exceptions.py
+│       ├── schemas/
+│       └── routers/
 ├── data/
 │   ├── chroma/
 │   └── uploads/
@@ -269,6 +302,7 @@ langchain-rag-framework/
 │   ├── unit/
 │   ├── integration/
 │   ├── e2e/
+│   ├── api/
 │   └── fixtures/
 ├── .env.example
 ├── pyproject.toml

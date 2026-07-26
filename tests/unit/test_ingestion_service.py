@@ -167,6 +167,27 @@ class IngestionServiceTests(unittest.TestCase):
         self.assertEqual(written_metadata["document_key"], "manuals/manual.txt")
         self.assertEqual((original.page_content, original.metadata), original_snapshot)
 
+    def test_document_lifecycle_metadata_is_copied_to_every_chunk(self) -> None:
+        patches = self._patch_pipeline()
+        lifecycle = {
+            "original_filename": "Manual.txt",
+            "file_size": 123,
+            "created_at": "2026-07-26T01:02:03+00:00",
+            "updated_at": "2026-07-26T02:03:04+00:00",
+            "status": "ready",
+        }
+        with patches[0], patches[1], patches[2], patches[3]:
+            self.service.ingest_file(
+                "D:/knowledge/manual.txt",
+                document_key="uploads/manual.txt",
+                document_metadata=lifecycle,
+            )
+
+        written = self.store.add_calls[0][0]
+        self.assertEqual(written.metadata["document_key"], "uploads/manual.txt")
+        for key, value in lifecycle.items():
+            self.assertEqual(written.metadata[key], value)
+
     def test_rejected_documents_never_reach_splitter_or_vectorstore(self) -> None:
         patches = self._patch_pipeline(accepted=[])
         with patches[0], patches[1], patches[2] as splitter, patches[3] as validator:

@@ -1,6 +1,7 @@
 """Document ingestion orchestration with safe replace-existing semantics."""
 
 from copy import deepcopy
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ class IngestionService:
         file_path: str | Path,
         document_key: str | None = None,
         replace_existing: bool = True,
+        document_metadata: Mapping[str, Any] | None = None,
     ) -> IngestionResult:
         """Ingest one file and replace stale Chunks only after a successful write."""
 
@@ -58,6 +60,7 @@ class IngestionService:
         normalized_key = _normalize_document_key(document_key, normalized_path)
         if not isinstance(replace_existing, bool):
             raise TypeError("replace_existing must be a boolean.")
+        normalized_metadata = _normalize_document_metadata(document_metadata)
 
         try:
             old_ids = (
@@ -87,7 +90,11 @@ class IngestionService:
                 preprocessing_result.accepted_documents,
                 settings=self.settings,
             )
-            chunks = _add_document_key(chunks, normalized_key)
+            chunks = _add_document_metadata(
+                chunks,
+                normalized_key,
+                normalized_metadata,
+            )
 
             if not chunks:
                 return IngestionResult(
@@ -191,20 +198,37 @@ class IngestionService:
         return results
 
 
-def _add_document_key(
+def _add_document_metadata(
     chunks: list[Document],
     document_key: str,
+    document_metadata: dict[str, Any],
 ) -> list[Document]:
     return [
         Document(
             page_content=chunk.page_content,
             metadata={
                 **deepcopy(chunk.metadata),
+                **deepcopy(document_metadata),
                 "document_key": document_key,
             },
         )
         for chunk in chunks
     ]
+
+
+def _normalize_document_metadata(
+    metadata: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    if metadata is None:
+        return {}
+    if not isinstance(metadata, Mapping):
+        raise TypeError("document_metadata must be a mapping or None.")
+    normalized = dict(metadata)
+    if "document_key" in normalized:
+        raise ValueError(
+            "document_metadata must not override the normalized document_key."
+        )
+    return deepcopy(normalized)
 
 
 def _normalize_file_path(file_path: str | Path) -> Path:

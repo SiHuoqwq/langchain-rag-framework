@@ -117,21 +117,28 @@ class FakeCollection:
         for chunk_id in ids:
             self.records.pop(chunk_id, None)
 
-    def get(self, *, where, include):
-        del include
+    def get(self, *, where=None, include):
         self.last_get_where = copy.deepcopy(where)
         matching = [
             (chunk_id, record)
             for chunk_id, record in self.records.items()
-            if all(
+            if where is None or all(
                 record["metadata"].get(field) == expected
                 for field, expected in where.items()
             )
         ]
-        return {
+        result = {
             "ids": [chunk_id for chunk_id, _ in matching],
-            "metadatas": [record["metadata"] for _, record in matching],
         }
+        if "metadatas" in include:
+            result["metadatas"] = [
+                record["metadata"] for _, record in matching
+            ]
+        if "documents" in include:
+            result["documents"] = [
+                record["document"] for _, record in matching
+            ]
+        return result
 
     def count(self) -> int:
         return len(self.records)
@@ -426,6 +433,34 @@ class ChromaStoreTests(unittest.TestCase):
                 fake_chroma._collection.last_get_where,
                 {"document_key": "manuals/missing.pdf"},
             )
+            store.close()
+
+    def test_get_documents_by_filter_returns_safe_document_copies(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            store, _, _ = self._create_fake_store(temporary_directory)
+            first = make_document("first", document_key="uploads/guide.md")
+            second = make_document(
+                "second",
+                document_key="uploads/other.md",
+                chunk_index=1,
+            )
+            store.add_documents([first, second])
+
+            filtered = store.get_documents_by_filter(
+                {"document_key": "uploads/guide.md"}
+            )
+            all_documents = store.get_documents_by_filter()
+
+            self.assertEqual([item.page_content for item in filtered], ["first"])
+            self.assertCountEqual(
+                [item.page_content for item in all_documents],
+                ["first", "second"],
+            )
+            filtered[0].metadata["mutated"] = True
+            reread = store.get_documents_by_filter(
+                {"document_key": "uploads/guide.md"}
+            )
+            self.assertNotIn("mutated", reread[0].metadata)
             store.close()
 
     def test_delete_by_filter_returns_deleted_ids(self) -> None:
