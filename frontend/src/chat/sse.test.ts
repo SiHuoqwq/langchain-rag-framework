@@ -54,16 +54,16 @@ describe("SseParser", () => {
 
     expect(() =>
       parser.push(
-        'event: token\ndata: {"secret":"sk-should-not-escape"\n\n',
+        'event: token\ndata: {"secret":"test-only-api-key"\n\n',
       ),
     ).toThrow(SafeSseParseError);
 
     try {
       parser.push(
-        'event: token\ndata: {"secret":"sk-should-not-escape"\n\n',
+        'event: token\ndata: {"secret":"test-only-api-key"\n\n',
       );
     } catch (error) {
-      expect(String(error)).not.toContain("sk-should-not-escape");
+      expect(String(error)).not.toContain("test-only-api-key");
     }
   });
 });

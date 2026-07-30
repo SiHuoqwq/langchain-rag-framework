@@ -20,6 +20,7 @@ from app.ui_helpers import (
 )
 from rag.chains import RagResult, RagSource
 from rag.config.settings import UiSettings
+from tests.support.secrets import high_risk_test_token
 
 
 class FakeUpload:
@@ -113,7 +114,7 @@ class UiHelpersTests(unittest.TestCase):
         self.assertNotIn("D:/private", title)
 
     def test_sensitive_error_text_is_redacted(self) -> None:
-        secret = "sk-exampleSecret123456"
+        secret = high_risk_test_token()
         redacted = redact_sensitive_text(
             f"DEEPSEEK_API_KEY={secret}; api_key: {secret}",
             secret_values=(secret,),

@@ -171,7 +171,7 @@ class FakeRuntime:
 VECTOR_STORE = FakeVectorStore()
 RUNTIME = FakeRuntime(
     settings=Settings(
-        DEEPSEEK_API_KEY="sk-fake-browser-e2e-key",
+        DEEPSEEK_API_KEY="test-only-api-key",
         DEEPSEEK_MODEL="fake-browser-llm",
         MAX_UPLOAD_SIZE_MB=2,
         _env_file=None,

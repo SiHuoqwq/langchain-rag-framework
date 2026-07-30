@@ -139,7 +139,7 @@ def make_settings(
     **overrides,
 ) -> Settings:
     return Settings(
-        DEEPSEEK_API_KEY="sk-fake-api-contract-key",
+        DEEPSEEK_API_KEY="test-only-api-key",
         DEEPSEEK_MODEL="deepseek-test-model",
         EMBEDDING_MODEL_NAME="BAAI/bge-small-zh-v1.5",
         MAX_UPLOAD_SIZE_MB=upload_limit_mb,
@@ -245,7 +245,7 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(payload["vector_store"]["document_count"], 0)
         self.assertEqual(payload["vector_store"]["chunk_count"], 0)
         self.assertEqual(payload["llm"]["model"], "deepseek-test-model")
-        self.assertNotIn("sk-fake-api-contract-key", response.text)
+        self.assertNotIn("test-only-api-key", response.text)
 
     def test_health_reports_runtime_initialization_failure_safely(self) -> None:
         app = create_app(

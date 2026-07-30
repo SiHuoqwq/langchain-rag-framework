@@ -96,7 +96,7 @@ class FakeQueryService:
 
 def make_settings() -> Settings:
     return Settings(
-        DEEPSEEK_API_KEY="sk-runtime-test-key",
+        DEEPSEEK_API_KEY="test-only-api-key",
         DEEPSEEK_MODEL="deepseek-test-model",
         EMBEDDING_MODEL_NAME="fake-embedding",
         MAX_UPLOAD_SIZE_MB=1,
