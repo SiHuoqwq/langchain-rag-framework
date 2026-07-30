@@ -1,11 +1,19 @@
 import playwright from "playwright-core";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
 const { chromium } = playwright;
-const apiBase = "http://127.0.0.1:8000";
-const frontendUrl = "http://127.0.0.1:5173";
-const outputDirectory =
-  "D:/Codex/Outputs/rag-workbench-fullstack";
+const requiredEnv = (name) => {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`Required environment variable ${name} is missing.`);
+  }
+  return value;
+};
+const apiBase = requiredEnv("RAG_BROWSER_API_BASE");
+const frontendUrl = requiredEnv("RAG_BROWSER_FRONTEND_URL");
+const outputDirectory = requiredEnv(
+  "RAG_BROWSER_OUTPUT_DIRECTORY",
+);
 await mkdir(outputDirectory, { recursive: true });
 
 const reset = await fetch(`${apiBase}/api/__test__/reset`, {
@@ -20,13 +28,13 @@ const browser = await chromium.launch({
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
   headless: true,
 });
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 900 },
-  deviceScaleFactor: 1,
-});
-const page = await context.newPage();
 
 try {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+  });
+  const page = await context.newPage();
   await page.goto(frontendUrl, { waitUntil: "networkidle" });
   await page
     .getByText("请先上传文档，再开始提问")
@@ -172,3 +180,9 @@ try {
 } finally {
   await browser.close();
 }
+
+await writeFile(
+  `${outputDirectory}/browser-close.json`,
+  JSON.stringify({ closed: true }),
+  "utf8",
+);

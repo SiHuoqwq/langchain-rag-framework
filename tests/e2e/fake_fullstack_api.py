@@ -7,6 +7,7 @@ It never reads an API key and never opens a model provider connection.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
@@ -21,11 +22,18 @@ from rag.services import IngestionResult, IngestionStatus
 
 TEMP_ROOT = Path("D:/Codex/Temp")
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
-_TEMP_DIRECTORY = tempfile.TemporaryDirectory(
-    prefix="rag-fullstack-browser-",
-    dir=TEMP_ROOT,
-)
-UPLOAD_DIRECTORY = Path(_TEMP_DIRECTORY.name)
+configured_root = os.getenv("RAG_BROWSER_ACCEPTANCE_ROOT")
+if configured_root:
+    ACCEPTANCE_ROOT = Path(configured_root).resolve()
+    UPLOAD_DIRECTORY = ACCEPTANCE_ROOT / "uploads"
+    UPLOAD_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    _TEMP_DIRECTORY = None
+else:
+    _TEMP_DIRECTORY = tempfile.TemporaryDirectory(
+        prefix="rag-fullstack-browser-",
+        dir=TEMP_ROOT,
+    )
+    UPLOAD_DIRECTORY = Path(_TEMP_DIRECTORY.name)
 QUERY_REQUESTS: list[dict] = []
 
 
@@ -189,8 +197,9 @@ app = create_app(
     query_service_factory=query_factory,
     upload_directory=UPLOAD_DIRECTORY,
     api_settings=ApiSettings(
-        API_CORS_ORIGINS=(
-            "http://127.0.0.1:5173,http://localhost:5173"
+        API_CORS_ORIGINS=os.getenv(
+            "RAG_BROWSER_FRONTEND_URL",
+            "http://127.0.0.1:5173,http://localhost:5173",
         ),
         _env_file=None,
     ),
