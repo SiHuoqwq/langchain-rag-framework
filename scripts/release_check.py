@@ -213,16 +213,20 @@ def check_version_consistency(
                 ),
             )
         )
-        sources.append(
-            (
-                "src/langchain_rag_framework.egg-info/PKG-INFO",
-                _extract_regex_version(
-                    project_root
-                    / "src/langchain_rag_framework.egg-info/PKG-INFO",
-                    r"""^Version:\s*(?P<version>\S+)""",
-                ),
-            )
+        pkg_info = (
+            project_root
+            / "src/langchain_rag_framework.egg-info/PKG-INFO"
         )
+        if pkg_info.is_file():
+            sources.append(
+                (
+                    "src/langchain_rag_framework.egg-info/PKG-INFO",
+                    _extract_regex_version(
+                        pkg_info,
+                        r"""^Version:\s*(?P<version>\S+)""",
+                    ),
+                )
+            )
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
         error_path = next(
             (
@@ -233,7 +237,6 @@ def check_version_consistency(
                     "frontend/package-lock.json",
                     "README.md",
                     "docs/manual-acceptance.md",
-                    "src/langchain_rag_framework.egg-info/PKG-INFO",
                 )
                 if not (project_root / path).is_file()
             ),

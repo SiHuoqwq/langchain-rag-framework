@@ -1,7 +1,16 @@
 # LangChain RAG Framework
 
-当前版本：`v0.1.0` Release Candidate（发布候选）。自动化门槛已覆盖本地链路，
-正式发布前仍必须完成真实 DeepSeek、BGE、Chroma 和 Streamlit 的人工验收。
+当前版本：`v0.2.0` 本地验证 Release Candidate（发布候选），不是公开发布。
+
+| 验收边界 | 状态 |
+|---|---|
+| 自动化非付费门禁 | 已通过（2026-07-31） |
+| Fake Provider 浏览器全栈流程 | 已通过（2026-07-31） |
+| 真实 DeepSeek 全栈人工验收 | 尚未执行 |
+| Push、Tag、GitHub Release、部署 | 尚未执行 |
+
+本地候选覆盖 Streamlit 与 FastAPI/React 两条运行路径。真实 DeepSeek、真实业务数据和
+公开部署仍属于后续人工验收范围，不能由 Fake Provider 结果替代。
 
 一个基于 LangChain 的通用本地 RAG（Retrieval-Augmented Generation，检索增强生成）知识库。它支持 PDF、TXT 和 Markdown 摄入，使用本地 BGE Embedding、持久化 Chroma、Similarity / MMR Retriever、LCEL RAG Chain、DeepSeek、Streamlit Web UI 和独立 FastAPI。
 

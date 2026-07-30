@@ -441,6 +441,18 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertIn("app/api/main.py", result.detail)
         self.assertNotIn('version="9.9.9"', result.detail)
 
+    def test_version_consistency_allows_ignored_pkg_info_to_be_absent(
+        self,
+    ) -> None:
+        root = make_version_fixture(self, version="0.2.0")
+        (
+            root / "src/langchain_rag_framework.egg-info/PKG-INFO"
+        ).unlink()
+
+        result = check_version_consistency(root)
+
+        self.assertTrue(result.passed, result.detail)
+
     def test_tracked_secret_scan_reports_location_without_value(self) -> None:
         secret = high_risk_test_token()
         TEMP_PARENT.mkdir(parents=True, exist_ok=True)

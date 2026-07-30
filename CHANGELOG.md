@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.2.0 - 2026-07-31
+
 - 为 `RecursiveCharacterTextSplitter` 显式增加中英文句末边界，使用 `keep_separator="end"` 保留标点，并保留字符级回退。
 - 增加真实中文长段落、超长单句、Markdown 和统一 Loader 路径测试。
 - 增加不输出正文的离线 Chunk/Token/Overlap 诊断脚本。
